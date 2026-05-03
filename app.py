@@ -123,7 +123,8 @@ class EmotionModelWrapper:
                 nn.Dropout(p=0.2, inplace=True),
                 nn.Linear(1280, 3),
             )
-            state_dict = torch.load(path, map_location=self.device)
+            #state_dict = torch.load(path, map_location=self.device)
+            state_dict = torch.load(path, map_location="cpu")
             model.load_state_dict(state_dict, strict=True)
             model.eval()
             model.to(self.device)
