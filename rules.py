@@ -75,8 +75,8 @@ def combine_rule(survey_label: str, image_label: str) -> dict[str, Any]:
                 'Chia sẻ với người thân nếu cảm xúc buồn lặp lại.'
             ]
         }
-    if ((survey_label == 'Stress level 1' and image_label in ('Happy', 'Neutral')) or
-            (survey_label == 'Stress level 2' and image_label == 'Neutral')):
+    if (survey_label in ('Stress level 1', 'Stress level 2')
+            and image_label in ('Happy', 'Neutral')):
         return {
             'level': 'Mức III – Có stress',
             'meaning': 'Có stress, cần điều chỉnh',
