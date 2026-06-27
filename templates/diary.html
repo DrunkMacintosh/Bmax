@@ -38,7 +38,19 @@
       content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .035;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     }
-    .wrap { position: relative; z-index: 1; max-width: 460px; margin: 0 auto; padding: 22px 18px 56px; }
+    .wrap { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 22px 20px 56px; }
+    /* narrow centered screens (auth / survey / result) */
+    .stage-center { max-width: 480px; margin-inline: auto; }
+    /* three-column laptop layout for the check-in screen */
+    .grid3 { display: grid; grid-template-columns: 1fr; gap: 18px; }
+    @media (min-width: 900px) {
+      .grid3 { grid-template-columns: 0.92fr 1.04fr 1.04fr; gap: 28px; align-items: start; }
+      .grid3 .intro { position: sticky; top: 22px; padding-top: 6px; }
+    }
+    .intro .greet { font-family: var(--font-body); font-weight: 600; font-size: 13px; letter-spacing: .04em; color: var(--gold); margin: 0 0 10px; }
+    .intro h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(2rem, 1.5rem + 2.4vw, 3.1rem); line-height: 1.02; letter-spacing: -.5px; margin: 0 0 14px; }
+    .intro h1 em { font-style: italic; color: var(--gold); }
+    .intro .lede { color: var(--muted); line-height: 1.6; font-size: 14.5px; margin: 0; max-width: 36ch; }
 
     .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
     .mark { display: flex; align-items: center; gap: 10px; }
@@ -57,6 +69,10 @@
     .hidden { display: none !important; }
 
     /* ---------- auth ---------- */
+    .hero-mini { text-align: center; margin-bottom: 18px; }
+    .hero-mini h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.7rem, 1.3rem + 2vw, 2.3rem); line-height: 1.05; letter-spacing: -.4px; margin: 0 0 8px; }
+    .hero-mini h1 em { font-style: italic; color: var(--gold); }
+    .hero-mini p { color: var(--muted); font-size: 14px; line-height: 1.55; margin: 0 auto; max-width: 34ch; }
     .auth-h { font-family: var(--font-display); font-weight: 600; font-size: 1.4rem; margin: 0 0 4px; }
     .auth-sub { color: var(--muted); font-size: 13.5px; margin: 0 0 18px; }
     .field { display: flex; flex-direction: column; gap: 11px; }
@@ -164,13 +180,13 @@
       <button id="logoutBtn" class="ghostlink hidden">Đăng xuất</button>
     </header>
 
-    <section class="hero reveal" style="animation-delay:.06s">
-      <h1>Hành trình <em>30 ngày</em> của bạn</h1>
-      <p>Mỗi tối một tấm ảnh khuôn mặt. Sau 30 ngày, làm khảo sát để nhận kết quả tổng hợp. Ảnh chỉ được phân tích tức thời và không lưu lại.</p>
-    </section>
-
     <!-- AUTH -->
-    <section id="view-auth" class="card reveal hidden" style="animation-delay:.1s">
+    <section id="view-auth" class="stage-center hidden">
+      <div class="hero-mini reveal">
+        <h1>Hành trình <em>30 ngày</em> của bạn</h1>
+        <p>Mỗi tối một tấm ảnh khuôn mặt. Sau 30 ngày, làm khảo sát để nhận kết quả tổng hợp.</p>
+      </div>
+      <div class="card reveal" style="animation-delay:.08s">
       <div id="loginForm">
         <h2 class="auth-h">Đăng nhập</h2>
         <p class="auth-sub">Mở nhật ký của riêng bạn.</p>
@@ -193,12 +209,20 @@
         <button class="btn" id="registerBtn">Tạo tài khoản</button>
         <p class="switch">Đã có tài khoản? <a href="#" id="toLogin">Đăng nhập</a></p>
       </div>
+      </div>
     </section>
 
-    <!-- CHECK-IN -->
-    <section id="view-checkin" class="hidden">
-      <div class="card cam-card reveal">
+    <!-- CHECK-IN (laptop: headline | camera | graph) -->
+    <section id="view-checkin" class="grid3 hidden">
+      <aside class="intro reveal">
         <div class="greet" id="checkinHello">Chào bạn</div>
+        <h1>Hành trình <em>30 ngày</em> của bạn</h1>
+        <p class="lede">Mỗi tối một tấm ảnh khuôn mặt. Sau 30 ngày, làm khảo sát để nhận kết quả tổng hợp. Ảnh chỉ được phân tích tức thời và không lưu lại.</p>
+        <div id="todayPill" class="today-pill hidden"></div>
+        <div class="countdown" id="countdown"></div>
+      </aside>
+
+      <div class="card cam-card reveal" style="animation-delay:.06s">
         <div class="cam">
           <video id="video" autoplay playsinline muted></video>
           <canvas id="shot" class="hidden"></canvas>
@@ -225,12 +249,10 @@
           <button class="btn" id="sendBtn">Ghi nhật ký hôm nay</button>
         </div>
 
-        <div id="todayPill" class="today-pill hidden"></div>
-        <div class="countdown" id="countdown"></div>
         <div class="err" id="checkinErr"></div>
       </div>
 
-      <div class="card reveal" style="animation-delay:.08s">
+      <div class="card history reveal" style="animation-delay:.12s">
         <div class="sec-h">Lịch sử 30 ngày <small>Trung bình &amp; phân bố</small></div>
         <div class="stats">
           <div class="stat"><div class="n" id="statAvg">–</div><div class="k">Điểm cảm xúc trung bình</div></div>
@@ -242,7 +264,7 @@
     </section>
 
     <!-- SURVEY -->
-    <section id="view-survey" class="card reveal hidden">
+    <section id="view-survey" class="card reveal hidden stage-center">
       <h2 class="auth-h">Khảo sát cuối hành trình</h2>
       <p class="auth-sub">Đã đủ 30 ngày — hoàn thành 20 câu để nhận kết quả tổng hợp.</p>
       <div class="q-top"><span id="qCounter">Câu 1/20</span><span id="qPercent">5%</span></div>
@@ -258,7 +280,7 @@
     </section>
 
     <!-- RESULT -->
-    <section id="view-result" class="card reveal hidden">
+    <section id="view-result" class="card reveal hidden stage-center">
       <h2 class="result-h">Kết quả tổng hợp 30 ngày</h2>
       <div class="verdict" id="verdictCard">
         <div class="cap">Mức cảnh báo chung</div>
