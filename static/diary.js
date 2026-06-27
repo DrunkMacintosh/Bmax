@@ -1,20 +1,27 @@
 const BANDS = {
-  positive: { text: 'Tích cực', color: '#34d399' },
-  attention: { text: 'Cần chú ý', color: '#fb7185' },
-  mixed: { text: 'Trung tính / lẫn lộn', color: '#fbbf24' },
-  none: { text: 'Chưa có dữ liệu', color: '#cbb89a' },
+  positive: { color: '#6fe0b0' },
+  attention: { color: '#fb7a8e' },
+  mixed: { color: '#f5c451' },
+  none: { color: '#6f6452' },
 };
 const EMOJI = { Happy: '😊', Neutral: '😐', Sad: '😟' };
 
 let userKey = '';
-let trendChart = null;
-let breakdownChart = null;
-let resultTrendChart = null;
-let resultBreakdownChart = null;
+let stream = null;
+let facing = 'user';
+let capturedBlob = null;
+let trendChart = null, breakdownChart = null, resultTrendChart = null, resultBreakdownChart = null;
 
 const $ = (id) => document.getElementById(id);
 const show = (id) => $(id).classList.remove('hidden');
 const hide = (id) => $(id).classList.add('hidden');
+
+// Dark theme for Chart.js
+if (window.Chart) {
+  Chart.defaults.color = '#a89a83';
+  Chart.defaults.font.family = "'Be Vietnam Pro', sans-serif";
+  Chart.defaults.borderColor = 'rgba(246,239,227,.08)';
+}
 
 function setCountdownDays(days) {
   const b = document.createElement('b');
@@ -26,9 +33,9 @@ function showOnly(viewId) {
   ['view-auth', 'view-checkin', 'view-survey', 'view-result'].forEach((v) =>
     v === viewId ? show(v) : hide(v)
   );
-  // Logout is available on every view except the auth screen.
-  if (viewId === 'view-auth') hide('logoutBtn');
-  else show('logoutBtn');
+  viewId === 'view-auth' ? hide('logoutBtn') : show('logoutBtn');
+  if (viewId === 'view-checkin') startCamera();
+  else stopCamera();
 }
 
 async function api(path, options) {
@@ -53,14 +60,13 @@ function renderState(payload) {
     showOnly('view-survey');
     return;
   }
-  // NEW or COLLECTING -> check-in screen
-  $('checkinHello').textContent = `Chào ${userKey}`;
-  renderSummary(payload.summary, payload.days_until_survey, 'trendChart', 'breakdownChart', 'statAvg', 'statDays');
-  if (payload.summary.days_logged > 0) {
-    setCountdownDays(payload.days_until_survey);
-  } else {
-    $('countdown').textContent = 'Hãy bắt đầu bằng tấm ảnh đầu tiên hôm nay.';
-  }
+  $('checkinHello').innerHTML = '';
+  const b = document.createElement('b');
+  b.textContent = userKey;
+  $('checkinHello').replaceChildren('Chào ', b);
+  renderSummary(payload.summary, 'trendChart', 'breakdownChart', 'statAvg', 'statDays');
+  if (payload.summary.days_logged > 0) setCountdownDays(payload.days_until_survey);
+  else $('countdown').textContent = 'Bắt đầu hành trình bằng tấm ảnh đầu tiên hôm nay.';
   showOnly('view-checkin');
 }
 
@@ -70,23 +76,121 @@ async function loadState() {
   renderState(payload);
 }
 
+/* ---------- camera ---------- */
+async function startCamera() {
+  resetCapture();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false });
+    const v = $('video');
+    v.srcObject = stream;
+    hide('camHint');
+    show('video');
+  } catch (e) {
+    show('camHint'); // permission denied / no camera -> gallery still works
+  }
+}
+
+function stopCamera() {
+  if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+}
+
+async function flipCamera() {
+  facing = facing === 'user' ? 'environment' : 'user';
+  stopCamera();
+  await startCamera();
+}
+
+function drawSquare(source, sw, sh, mirror) {
+  const size = Math.min(sw, sh);
+  const c = $('shot');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (mirror) { ctx.translate(size, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(source, (sw - size) / 2, (sh - size) / 2, size, size, 0, 0, size, size);
+}
+
+function enterPreview() {
+  $('shot').classList.remove('hidden');
+  hide('video');
+  hide('camControls');
+  show('confirmBar');
+}
+
+function resetCapture() {
+  capturedBlob = null;
+  hide('shot');
+  show('video');
+  show('camControls');
+  hide('confirmBar');
+}
+
+function flash() {
+  const f = $('flash');
+  f.classList.remove('fire'); void f.offsetWidth; f.classList.add('fire');
+}
+
+function captureFromVideo() {
+  const v = $('video');
+  if (!v.videoWidth) { $('checkinErr').textContent = 'Camera chưa sẵn sàng.'; return; }
+  flash();
+  drawSquare(v, v.videoWidth, v.videoHeight, true);
+  $('shot').toBlob((b) => { capturedBlob = b; }, 'image/jpeg', 0.9);
+  enterPreview();
+}
+
+function captureFromFile(file) {
+  const img = new Image();
+  img.onload = () => {
+    drawSquare(img, img.naturalWidth, img.naturalHeight, false);
+    $('shot').toBlob((b) => { capturedBlob = b; }, 'image/jpeg', 0.9);
+    enterPreview();
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+async function sendCheckin() {
+  if (!capturedBlob) return;
+  $('checkinErr').textContent = '';
+  $('sendBtn').disabled = true;
+  const form = new FormData();
+  form.append('image', capturedBlob, 'checkin.jpg');
+  try {
+    const out = await api('/api/checkin', { method: 'POST', body: form });
+    const pill = $('todayPill');
+    pill.replaceChildren();
+    const em = document.createElement('span'); em.className = 'em'; em.textContent = EMOJI[out.today.label];
+    pill.append(em, ` Hôm nay: ${out.today.label} · ${out.today.confidence}%`);
+    show('todayPill');
+    setCountdownDays(out.days_until_survey);
+    renderSummary(out.summary, 'trendChart', 'breakdownChart', 'statAvg', 'statDays');
+    resetCapture();
+    if (out.state === 'SURVEY_READY') { startSurvey(); showOnly('view-survey'); }
+  } catch (e) {
+    $('checkinErr').textContent = e.message;
+    resetCapture();
+  } finally {
+    $('sendBtn').disabled = false;
+  }
+}
+
+/* ---------- charts ---------- */
 function moodChart(canvasId, existing, trend) {
   if (existing) existing.destroy();
-  const ctx = $(canvasId);
-  return new Chart(ctx, {
+  return new Chart($(canvasId), {
     type: 'line',
     data: {
       labels: trend.map((p) => p.date.slice(5)),
       datasets: [{
-        label: 'Điểm cảm xúc',
         data: trend.map((p) => p.score),
-        borderColor: '#f59e0b',
-        backgroundColor: 'rgba(245,158,11,.15)',
-        fill: true, tension: 0.35, pointRadius: 3,
+        borderColor: '#f5b53f',
+        backgroundColor: 'rgba(245,181,63,.16)',
+        fill: true, tension: 0.4, pointRadius: 2.5, pointBackgroundColor: '#f5b53f',
       }],
     },
     options: {
-      scales: { y: { min: -1, max: 1, ticks: { stepSize: 1 } } },
+      scales: { y: { min: -1, max: 1, ticks: { stepSize: 1 }, grid: { color: 'rgba(246,239,227,.06)' } },
+                x: { grid: { display: false } } },
       plugins: { legend: { display: false } },
     },
   });
@@ -100,17 +204,17 @@ function donutChart(canvasId, existing, breakdown) {
       labels: ['Happy', 'Neutral', 'Sad'],
       datasets: [{
         data: [breakdown.Happy, breakdown.Neutral, breakdown.Sad],
-        backgroundColor: ['#34d399', '#fbbf24', '#fb7185'],
+        backgroundColor: ['#6fe0b0', '#f5c451', '#fb7a8e'],
+        borderColor: '#1c1812', borderWidth: 3,
       }],
     },
-    options: { plugins: { legend: { position: 'bottom' } } },
+    options: { cutout: '62%', plugins: { legend: { position: 'bottom', labels: { padding: 14, boxWidth: 12 } } } },
   });
 }
 
-function renderSummary(summary, daysUntil, trendId, breakdownId, avgId, daysId) {
-  const band = BANDS[summary.band];
+function renderSummary(summary, trendId, breakdownId, avgId, daysId) {
   $(avgId).textContent = summary.average === null ? '–' : summary.average.toFixed(2);
-  $(avgId).style.color = band.color;
+  $(avgId).style.color = BANDS[summary.band].color;
   $(daysId).textContent = summary.days_logged;
   if (trendId === 'trendChart') trendChart = moodChart(trendId, trendChart, summary.trend);
   else resultTrendChart = moodChart(trendId, resultTrendChart, summary.trend);
@@ -118,40 +222,25 @@ function renderSummary(summary, daysUntil, trendId, breakdownId, avgId, daysId) 
   else resultBreakdownChart = donutChart(breakdownId, resultBreakdownChart, summary.breakdown);
 }
 
-// ---- Auth (login / register) ----
+/* ---------- auth ---------- */
 $('toRegister').addEventListener('click', (e) => { e.preventDefault(); hide('loginForm'); show('registerForm'); });
 $('toLogin').addEventListener('click', (e) => { e.preventDefault(); hide('registerForm'); show('loginForm'); });
 
-$('loginBtn').addEventListener('click', async () => {
-  $('loginErr').textContent = '';
-  const username = $('loginUser').value.trim();
-  const password = $('loginPass').value;
-  if (!username || !password) { $('loginErr').textContent = 'Nhập tên đăng nhập và mật khẩu.'; return; }
+async function submitAuth(path, userEl, passEl, errEl) {
+  $(errEl).textContent = '';
+  const username = $(userEl).value.trim();
+  const password = $(passEl).value;
+  if (!username || !password) { $(errEl).textContent = 'Nhập tên đăng nhập và mật khẩu.'; return; }
   try {
-    await api('/api/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    await api(path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
     });
     await loadState();
-  } catch (e) { $('loginErr').textContent = e.message; }
-});
-
-$('registerBtn').addEventListener('click', async () => {
-  $('registerErr').textContent = '';
-  const username = $('regUser').value.trim();
-  const password = $('regPass').value;
-  if (!username || !password) { $('registerErr').textContent = 'Nhập tên đăng nhập và mật khẩu.'; return; }
-  try {
-    await api('/api/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    });
-    await loadState();
-  } catch (e) { $('registerErr').textContent = e.message; }
-});
-
+  } catch (e) { $(errEl).textContent = e.message; }
+}
+$('loginBtn').addEventListener('click', () => submitAuth('/api/login', 'loginUser', 'loginPass', 'loginErr'));
+$('registerBtn').addEventListener('click', () => submitAuth('/api/register', 'regUser', 'regPass', 'registerErr'));
 $('logoutBtn').addEventListener('click', async () => {
   try { await api('/api/logout', { method: 'POST' }); } catch (e) { /* ignore */ }
   userKey = '';
@@ -159,39 +248,18 @@ $('logoutBtn').addEventListener('click', async () => {
   showOnly('view-auth');
 });
 
-// ---- Check-in ----
-$('pickBtn').addEventListener('click', () => $('photo').click());
-$('photo').addEventListener('change', (ev) => {
-  const file = ev.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (e) => { $('preview').src = e.target.result; $('preview').style.display = 'block'; };
-  reader.readAsDataURL(file);
-});
-$('checkinBtn').addEventListener('click', async () => {
-  $('checkinErr').textContent = '';
-  const file = $('photo').files[0];
-  if (!file) { $('checkinErr').textContent = 'Vui lòng chọn ảnh trước.'; return; }
-  const form = new FormData();
-  form.append('image', file);
-  try {
-    const out = await api('/api/checkin', { method: 'POST', body: form });
-    const pill = $('todayPill');
-    pill.textContent = `${EMOJI[out.today.label]} Hôm nay: ${out.today.label} (${out.today.confidence}%)`;
-    pill.classList.remove('hidden');
-    setCountdownDays(out.days_until_survey);
-    renderSummary(out.summary, out.days_until_survey, 'trendChart', 'breakdownChart', 'statAvg', 'statDays');
-    if (out.state === 'SURVEY_READY') { startSurvey(); showOnly('view-survey'); }
-  } catch (e) { $('checkinErr').textContent = e.message; }
-});
+/* ---------- camera controls ---------- */
+$('shutterBtn').addEventListener('click', captureFromVideo);
+$('flipBtn').addEventListener('click', flipCamera);
+$('galleryBtn').addEventListener('click', () => $('photo').click());
+$('photo').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) captureFromFile(f); });
+$('retakeBtn').addEventListener('click', resetCapture);
+$('sendBtn').addEventListener('click', sendCheckin);
 
-// ---- Survey ----
+/* ---------- survey ---------- */
 let qIndex = 0;
 const answers = {};
-function startSurvey() {
-  qIndex = 0;
-  renderQuestion();
-}
+function startSurvey() { qIndex = 0; renderQuestion(); }
 function renderQuestion() {
   const cfg = window.FEATURE_CONFIG;
   if (!cfg.length) return;
@@ -217,8 +285,7 @@ $('qNext').addEventListener('click', async () => {
   $('surveyErr').textContent = '';
   try {
     const out = await api('/api/survey', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...answers }),
     });
     renderResult(out.result);
@@ -226,36 +293,25 @@ $('qNext').addEventListener('click', async () => {
   } catch (e) { $('surveyErr').textContent = e.message; }
 });
 
-// ---- Result ----
+/* ---------- result ---------- */
 function renderResult(result) {
   const c = result.combined || {};
   $('verdictLevel').textContent = c.level || '—';
   $('verdictExplain').textContent = c.explanation || '';
-  const recs = $('verdictRecs');
-  recs.replaceChildren(...(c.recommendations || []).map((r) => {
-    const li = document.createElement('li');
-    li.textContent = r;
-    return li;
+  $('verdictRecs').replaceChildren(...(c.recommendations || []).map((r) => {
+    const li = document.createElement('li'); li.textContent = r; return li;
   }));
   $('rStressAnalysis').textContent = result.stress.analysis || '';
-  // charts first (this also writes avg/days into the stat cells, which we then override)
-  renderSummary(result.summary, 0, 'resultTrend', 'resultBreakdown', 'rStress', 'rRep');
-  $('rStress').style.color = '';
-  $('rStress').textContent = result.stress.label;
-  $('rRep').style.color = '';
-  $('rRep').textContent = `${EMOJI[result.representative]} ${result.representative}`;
-  // Highlight the user's cell in the combination table.
+  renderSummary(result.summary, 'resultTrend', 'resultBreakdown', 'rStress', 'rRep');
+  $('rStress').style.color = ''; $('rStress').textContent = result.stress.label;
+  $('rRep').style.color = ''; $('rRep').textContent = `${EMOJI[result.representative]} ${result.representative}`;
   document.querySelectorAll('.rule-table td.active').forEach((td) => td.classList.remove('active'));
   const cell = document.querySelector(`.rule-table td[data-key="${result.stress.label}|${result.representative}"]`);
   if (cell) cell.classList.add('active');
 }
 
-// ---- Boot ----
+/* ---------- boot ---------- */
 (async function init() {
-  try {
-    await api('/api/me');      // 200 if a valid session cookie exists
-    await loadState();
-  } catch (e) {
-    showOnly('view-auth');     // not logged in -> show login/register
-  }
+  try { await api('/api/me'); await loadState(); }
+  catch (e) { showOnly('view-auth'); }
 })();
