@@ -74,14 +74,20 @@ gửi.
 - `diary_service.py` / `diary_routes.py` — điều phối + API blueprint
 - `templates/diary.html` + `static/diary.js` — giao diện tối giản (Chart.js)
 
+### Mô hình ảnh (ONNX, nhẹ)
+Mô hình cảm xúc EfficientNet-B0 chạy qua **onnxruntime** (`model_weights.onnx`),
+không cần torch lúc chạy — đủ nhẹ cho gói free 512MB. File `.onnx` được tạo một
+lần từ `model_weights.pth` bằng `tools/convert_to_onnx.py` (cần cài torch cục bộ
+để chuyển đổi; torch KHÔNG có trong `requirements.txt`).
+
 ### Chạy test
 ```bash
 pip install -r requirements.txt
-pytest          # cần torch + h5py cho tests/test_domain.py
+pytest          # cần onnxruntime + h5py cho tests/test_domain.py
 ```
 
 ## Lưu ý
 - Nếu label mô hình thật khác thứ tự hiện tại, sửa trong:
   - `stress.py` → `STRESS_LABELS`
   - `emotion.py` → `EMOTION_LABELS`
-- Render free có thể mất vài phút lần đầu vì cài `torch` và `torchvision`.
+- Lần build đầu trên Render nhẹ và nhanh hơn nhiều (onnxruntime thay cho torch).
