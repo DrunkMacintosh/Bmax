@@ -1,8 +1,24 @@
 services:
   - type: web
-    name: maxa-stress-app
-    env: python
+    name: maxa-emotion-diary
+    runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app
+    # Install the CPU-only torch wheel FIRST so the requirements step never pulls
+    # the ~2GB CUDA build (which exceeds the free-tier build/slug limits).
+    buildCommand: >-
+      pip install --upgrade pip &&
+      pip install torch==2.2.2 torchvision==0.17.2 --index-url https://download.pytorch.org/whl/cpu &&
+      pip install -r requirements.txt
+    # Bind to Render's $PORT; one worker keeps the torch model within free-tier RAM.
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120
     autoDeploy: true
+    envVars:
+      # Signs the login session cookie. Render generates a value once and keeps it.
+      - key: SECRET_KEY
+        generateValue: true
+      # Cookies only over HTTPS in production (Render serves HTTPS).
+      - key: COOKIE_SECURE
+        value: "1"
+      # Supabase Postgres connection string — set this in the dashboard.
+      - key: DATABASE_URL
+        sync: false
