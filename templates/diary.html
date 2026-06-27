@@ -87,6 +87,27 @@
     .switch a { color: var(--gold); font-weight: 600; text-decoration: none; }
     .err { color: #ff9d7a; font-size: 13px; margin-top: 11px; min-height: 17px; }
 
+    /* ---------- iPhone frame (laptop only) ---------- */
+    .phone { position: relative; background: linear-gradient(180deg, var(--surface), var(--bg-2)); border: 1px solid var(--line); border-radius: var(--r-lg); }
+    .phone .screen { padding: 16px; }
+    .phone .island, .phone .statusbar { display: none; }
+    @media (min-width: 900px) {
+      .phone {
+        background: linear-gradient(180deg, #1a1a1f, #0a0a0c);
+        border: none; border-radius: 50px; padding: 12px;
+        box-shadow: 0 0 0 2px #2c2c32, 0 0 0 6px #121214,
+          0 55px 90px -42px rgba(0,0,0,.9), inset 0 1px 1px rgba(255,255,255,.06);
+      }
+      /* side buttons */
+      .phone::before { content: ""; position: absolute; left: -4px; top: 120px; width: 4px; height: 92px; background: #1b1b1f; border-radius: 3px 0 0 3px; }
+      .phone::after { content: ""; position: absolute; right: -4px; top: 150px; width: 4px; height: 70px; background: #1b1b1f; border-radius: 0 3px 3px 0; }
+      .phone .screen { position: relative; border-radius: 38px; overflow: hidden; background: var(--bg-2); padding: 54px 18px 22px; min-height: 560px; }
+      .phone .island { display: block; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 96px; height: 28px; background: #000; border-radius: 999px; z-index: 6; box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
+      .phone .statusbar { display: flex; align-items: center; justify-content: space-between; position: absolute; top: 14px; left: 0; right: 0; padding: 0 26px; font-size: 13px; font-weight: 700; color: var(--ink); z-index: 5; }
+      .phone .statusbar .sb { display: inline-flex; gap: 6px; align-items: center; }
+      .phone .statusbar svg { display: block; }
+    }
+
     /* ---------- camera ---------- */
     .cam-card { padding: 16px; }
     .greet { font-family: var(--font-display); font-weight: 500; font-size: 1.25rem; margin: 2px 4px 14px; }
@@ -222,7 +243,17 @@
         <div class="countdown" id="countdown"></div>
       </aside>
 
-      <div class="card cam-card reveal" style="animation-delay:.06s">
+      <div class="phone reveal" style="animation-delay:.06s">
+        <div class="island"></div>
+        <div class="statusbar">
+          <span>9:41</span>
+          <span class="sb">
+            <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" width="3" height="12" rx="1" opacity=".4"/></svg>
+            <svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 4.5a9 9 0 0 1 13 0"/><path d="M4.5 7a5.5 5.5 0 0 1 8 0"/><path d="M8.5 9.5h.01"/></svg>
+            <svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x="1" y="1" width="20" height="10" rx="3" stroke="currentColor" opacity=".5"/><rect x="3" y="3" width="16" height="6" rx="1.5" fill="currentColor"/><rect x="23" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg>
+          </span>
+        </div>
+        <div class="screen">
         <div class="cam">
           <video id="video" autoplay playsinline muted></video>
           <canvas id="shot" class="hidden"></canvas>
@@ -250,9 +281,20 @@
         </div>
 
         <div class="err" id="checkinErr"></div>
+        </div>
       </div>
 
-      <div class="card history reveal" style="animation-delay:.12s">
+      <div class="phone reveal" style="animation-delay:.12s">
+        <div class="island"></div>
+        <div class="statusbar">
+          <span>9:41</span>
+          <span class="sb">
+            <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" width="3" height="12" rx="1" opacity=".4"/></svg>
+            <svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 4.5a9 9 0 0 1 13 0"/><path d="M4.5 7a5.5 5.5 0 0 1 8 0"/><path d="M8.5 9.5h.01"/></svg>
+            <svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x="1" y="1" width="20" height="10" rx="3" stroke="currentColor" opacity=".5"/><rect x="3" y="3" width="16" height="6" rx="1.5" fill="currentColor"/><rect x="23" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg>
+          </span>
+        </div>
+        <div class="screen">
         <div class="sec-h">Lịch sử 30 ngày <small>Trung bình &amp; phân bố</small></div>
         <div class="stats">
           <div class="stat"><div class="n" id="statAvg">–</div><div class="k">Điểm cảm xúc trung bình</div></div>
@@ -260,6 +302,7 @@
         </div>
         <div class="chart-box"><canvas id="trendChart" height="150"></canvas></div>
         <div class="chart-box"><canvas id="breakdownChart" height="150"></canvas></div>
+        </div>
       </div>
     </section>
 
