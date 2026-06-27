@@ -52,6 +52,16 @@
     ul.recs { padding-left: 18px; line-height: 1.7; color: #4a3d2c; }
     .err { color: #c2410c; font-size: 14px; margin-top: 12px; min-height: 18px; }
     .spinner { text-align: center; color: var(--muted); padding: 18px; }
+    .rule-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
+    .rule-table th, .rule-table td { padding: 10px; text-align: center; border: 1px solid var(--line); }
+    .rule-table thead th, .rule-table tbody th { background: #fff8e9; color: var(--muted); font-weight: 600; }
+    .rule-table td { font-weight: 700; }
+    .rule-table td.lv1 { background: #d1fae5; color: #047857; }
+    .rule-table td.lv2 { background: #fef9c3; color: #a16207; }
+    .rule-table td.lv3 { background: #ffedd5; color: #c2410c; }
+    .rule-table td.lv4 { background: #fee2e2; color: #b91c1c; }
+    .rule-table td.active { outline: 3px solid var(--ink); outline-offset: -3px; }
+    .rule-cap { font-size: 12px; color: var(--muted); margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -148,6 +158,34 @@
       <p id="rStressAnalysis" class="lede" style="margin-top:16px"></p>
       <div class="chart-box"><canvas id="resultTrend" height="160"></canvas></div>
       <div class="chart-box"><canvas id="resultBreakdown" height="160"></canvas></div>
+
+      <h3 style="margin:24px 0 0">Bảng luật kết hợp</h3>
+      <table class="rule-table">
+        <thead>
+          <tr><th>Khảo sát \ Ảnh</th><th>😊 Happy</th><th>😐 Neutral</th><th>😟 Sad</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th>Normal</th>
+            <td class="lv1" data-key="Normal|Happy">Mức I</td>
+            <td class="lv1" data-key="Normal|Neutral">Mức I</td>
+            <td class="lv2" data-key="Normal|Sad">Mức II</td>
+          </tr>
+          <tr>
+            <th>Stress level 1</th>
+            <td class="lv3" data-key="Stress level 1|Happy">Mức III</td>
+            <td class="lv3" data-key="Stress level 1|Neutral">Mức III</td>
+            <td class="lv4" data-key="Stress level 1|Sad">Mức IV</td>
+          </tr>
+          <tr>
+            <th>Stress level 2</th>
+            <td class="lv3" data-key="Stress level 2|Happy">Mức III</td>
+            <td class="lv3" data-key="Stress level 2|Neutral">Mức III</td>
+            <td class="lv4" data-key="Stress level 2|Sad">Mức IV</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="rule-cap">Ô được tô viền là kết quả của bạn (khảo sát × cảm xúc đại diện 30 ngày).</p>
     </section>
   </main>
 

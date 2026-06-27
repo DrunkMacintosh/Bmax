@@ -244,6 +244,10 @@ function renderResult(result) {
   $('rStress').textContent = result.stress.label;
   $('rRep').style.color = '';
   $('rRep').textContent = `${EMOJI[result.representative]} ${result.representative}`;
+  // Highlight the user's cell in the combination table.
+  document.querySelectorAll('.rule-table td.active').forEach((td) => td.classList.remove('active'));
+  const cell = document.querySelector(`.rule-table td[data-key="${result.stress.label}|${result.representative}"]`);
+  if (cell) cell.classList.add('active');
 }
 
 // ---- Boot ----
