@@ -44,7 +44,7 @@
     /* three-column laptop layout for the check-in screen */
     .grid3 { display: grid; grid-template-columns: 1fr; gap: 18px; }
     @media (min-width: 900px) {
-      .grid3 { grid-template-columns: 0.92fr 1.04fr 1.04fr; gap: 28px; align-items: start; }
+      .grid3 { grid-template-columns: 1fr 322px 322px; gap: 30px; align-items: start; justify-content: center; }
       .grid3 .intro { position: sticky; top: 22px; padding-top: 6px; }
     }
     .intro .greet { font-family: var(--font-body); font-weight: 600; font-size: 13px; letter-spacing: .04em; color: var(--gold); margin: 0 0 10px; }
@@ -101,7 +101,10 @@
       /* side buttons */
       .phone::before { content: ""; position: absolute; left: -4px; top: 120px; width: 4px; height: 92px; background: #1b1b1f; border-radius: 3px 0 0 3px; }
       .phone::after { content: ""; position: absolute; right: -4px; top: 150px; width: 4px; height: 70px; background: #1b1b1f; border-radius: 0 3px 3px 0; }
-      .phone .screen { position: relative; border-radius: 38px; overflow: hidden; background: var(--bg-2); padding: 54px 18px 22px; min-height: 560px; }
+      .phone .screen { position: relative; border-radius: 38px; overflow: hidden; background: var(--bg-2); padding: 54px 18px 22px; min-height: 620px; }
+      /* real iPhone proportions for the camera; viewfinder centered like a camera app */
+      .cam-phone .screen { aspect-ratio: 9 / 19.5; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+      .cam-phone .cam, .cam-phone .controls, .cam-phone .confirm { flex: 0 0 auto; }
       .phone .island { display: block; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 96px; height: 28px; background: #000; border-radius: 999px; z-index: 6; box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
       .phone .statusbar { display: flex; align-items: center; justify-content: space-between; position: absolute; top: 14px; left: 0; right: 0; padding: 0 26px; font-size: 13px; font-weight: 700; color: var(--ink); z-index: 5; }
       .phone .statusbar .sb { display: inline-flex; gap: 6px; align-items: center; }
@@ -243,7 +246,7 @@
         <div class="countdown" id="countdown"></div>
       </aside>
 
-      <div class="phone reveal" style="animation-delay:.06s">
+      <div class="phone cam-phone reveal" style="animation-delay:.06s">
         <div class="island"></div>
         <div class="statusbar">
           <span>9:41</span>
