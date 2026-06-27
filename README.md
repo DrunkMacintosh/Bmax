@@ -46,12 +46,26 @@ sinh kết quả tổng hợp 4 mức (dùng lại luật `combine_rule`).
 - `DATABASE_URL` — chuỗi kết nối Postgres của Supabase (hỗ trợ cả `postgres://`,
   được tự chuẩn hóa sang `postgresql://`). Khi chạy thử cục bộ có thể dùng
   `sqlite:///diary_dev.db`.
+- `SECRET_KEY` — chuỗi ngẫu nhiên dài để ký session cookie đăng nhập. **Bắt buộc**;
+  app sẽ không khởi động nếu thiếu.
+- `COOKIE_SECURE` — đặt `1` ở môi trường production (HTTPS) để cookie chỉ gửi qua
+  HTTPS. Để trống khi test cục bộ qua http.
 
-### API nhật ký
-- `GET /api/state?user_key=` — trạng thái hành trình + tóm tắt 30 ngày
-- `POST /api/checkin` — multipart `user_key` + `image`, ghi nhật ký hôm nay
-- `POST /api/survey` — JSON `user_key` + 20 câu trả lời, mở sau 30 ngày
-- `GET /api/result?user_key=` — kết quả tổng hợp cuối cùng
+### Đăng nhập (Auth)
+Đăng nhập bằng tài khoản là **bắt buộc**; mỗi tài khoản sở hữu đúng một nhật ký
+(username chính là `user_key`). Tự đăng ký mở (username + mật khẩu ≥ 8 ký tự).
+Danh tính lấy từ session cookie — các endpoint nhật ký bỏ qua `user_key` do client
+gửi.
+- `POST /api/register` — `{username, password}`, tự đăng nhập sau khi tạo
+- `POST /api/login` — `{username, password}`
+- `POST /api/logout`
+- `GET /api/me` — `{username}` nếu đã đăng nhập, ngược lại 401
+
+### API nhật ký (yêu cầu đăng nhập)
+- `GET /api/state` — trạng thái hành trình + tóm tắt 30 ngày
+- `POST /api/checkin` — multipart `image`, ghi nhật ký hôm nay
+- `POST /api/survey` — JSON 20 câu trả lời, mở sau 30 ngày
+- `GET /api/result` — kết quả tổng hợp cuối cùng
 
 ### Kiến trúc
 - `emotion.py` / `stress.py` / `rules.py` — mô hình + luật (tách từ `app.py`)

@@ -30,6 +30,14 @@ diary_surveys = Table(
     Column("stress_confidence", Float, nullable=False),
 )
 
+users = Table(
+    "users", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("username", String(120), nullable=False, unique=True, index=True),
+    Column("password_hash", String(255), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
 
 def normalize_db_url(url: str) -> str:
     """Render/Supabase sometimes hand out the legacy ``postgres://`` scheme that

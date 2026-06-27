@@ -23,16 +23,21 @@ function setCountdownDays(days) {
 }
 
 function showOnly(viewId) {
-  ['view-identify', 'view-checkin', 'view-survey', 'view-result'].forEach((v) =>
+  ['view-auth', 'view-checkin', 'view-survey', 'view-result'].forEach((v) =>
     v === viewId ? show(v) : hide(v)
   );
+  // Logout is available on every view except the auth screen.
+  if (viewId === 'view-auth') hide('logoutBtn');
+  else show('logoutBtn');
 }
 
 async function api(path, options) {
   const resp = await fetch(path, options);
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok || data.ok === false) {
-    throw new Error(data.message || 'Đã có lỗi xảy ra.');
+    const err = new Error(data.message || 'Đã có lỗi xảy ra.');
+    err.status = resp.status;
+    throw err;
   }
   return data;
 }
@@ -57,6 +62,12 @@ function renderState(payload) {
     $('countdown').textContent = 'Hãy bắt đầu bằng tấm ảnh đầu tiên hôm nay.';
   }
   showOnly('view-checkin');
+}
+
+async function loadState() {
+  const payload = await api('/api/state');
+  userKey = payload.user_key;
+  renderState(payload);
 }
 
 function moodChart(canvasId, existing, trend) {
@@ -107,17 +118,45 @@ function renderSummary(summary, daysUntil, trendId, breakdownId, avgId, daysId) 
   else resultBreakdownChart = donutChart(breakdownId, resultBreakdownChart, summary.breakdown);
 }
 
-// ---- Identify ----
-$('startBtn').addEventListener('click', async () => {
-  const raw = $('userKey').value.trim();
-  $('identifyErr').textContent = '';
-  if (!raw) { $('identifyErr').textContent = 'Vui lòng nhập tên hoặc mã.'; return; }
-  userKey = raw;
+// ---- Auth (login / register) ----
+$('toRegister').addEventListener('click', (e) => { e.preventDefault(); hide('loginForm'); show('registerForm'); });
+$('toLogin').addEventListener('click', (e) => { e.preventDefault(); hide('registerForm'); show('loginForm'); });
+
+$('loginBtn').addEventListener('click', async () => {
+  $('loginErr').textContent = '';
+  const username = $('loginUser').value.trim();
+  const password = $('loginPass').value;
+  if (!username || !password) { $('loginErr').textContent = 'Nhập tên đăng nhập và mật khẩu.'; return; }
   try {
-    const payload = await api(`/api/state?user_key=${encodeURIComponent(userKey)}`);
-    userKey = payload.user_key;
-    renderState(payload);
-  } catch (e) { $('identifyErr').textContent = e.message; }
+    await api('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    await loadState();
+  } catch (e) { $('loginErr').textContent = e.message; }
+});
+
+$('registerBtn').addEventListener('click', async () => {
+  $('registerErr').textContent = '';
+  const username = $('regUser').value.trim();
+  const password = $('regPass').value;
+  if (!username || !password) { $('registerErr').textContent = 'Nhập tên đăng nhập và mật khẩu.'; return; }
+  try {
+    await api('/api/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    await loadState();
+  } catch (e) { $('registerErr').textContent = e.message; }
+});
+
+$('logoutBtn').addEventListener('click', async () => {
+  try { await api('/api/logout', { method: 'POST' }); } catch (e) { /* ignore */ }
+  userKey = '';
+  show('loginForm'); hide('registerForm');
+  showOnly('view-auth');
 });
 
 // ---- Check-in ----
@@ -134,7 +173,6 @@ $('checkinBtn').addEventListener('click', async () => {
   const file = $('photo').files[0];
   if (!file) { $('checkinErr').textContent = 'Vui lòng chọn ảnh trước.'; return; }
   const form = new FormData();
-  form.append('user_key', userKey);
   form.append('image', file);
   try {
     const out = await api('/api/checkin', { method: 'POST', body: form });
@@ -181,7 +219,7 @@ $('qNext').addEventListener('click', async () => {
     const out = await api('/api/survey', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_key: userKey, ...answers }),
+      body: JSON.stringify({ ...answers }),
     });
     renderResult(out.result);
     showOnly('view-result');
@@ -209,4 +247,11 @@ function renderResult(result) {
 }
 
 // ---- Boot ----
-showOnly('view-identify');
+(async function init() {
+  try {
+    await api('/api/me');      // 200 if a valid session cookie exists
+    await loadState();
+  } catch (e) {
+    showOnly('view-auth');     // not logged in -> show login/register
+  }
+})();

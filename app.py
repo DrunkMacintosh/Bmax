@@ -9,6 +9,7 @@ from flask import Flask, jsonify, render_template, request
 from PIL import Image
 
 import db
+from auth_routes import create_auth_blueprint
 from diary_routes import create_diary_blueprint
 from emotion import EMOTION_LABELS, emotion_model
 from rules import combine_rule, emotion_analysis, survey_analysis, survey_recommendations
@@ -28,12 +29,24 @@ app = Flask(__name__, template_folder=str(TEMPLATE_DIR), static_folder=str(STATI
 # Cap request bodies (face-photo uploads) to limit memory-exhaustion / decompression-bomb risk.
 app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024  # 10 MB
 
+# Session signing key — required for password login. Fail fast if absent.
+app.secret_key = os.environ.get('SECRET_KEY')
+if not app.secret_key:
+    raise RuntimeError('SECRET_KEY chưa được thiết lập. Hãy đặt biến môi trường SECRET_KEY.')
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE='Lax',
+    # Set COOKIE_SECURE=1 in production (HTTPS); leave off for local http testing.
+    SESSION_COOKIE_SECURE=os.environ.get('COOKIE_SECURE', '0') == '1',
+)
+
 # -----------------------------------------------------------------------------
-# Diary blueprint (persistent 30-day emotion diary). Guarded so the legacy
-# prediction endpoints still boot even if DATABASE_URL is not configured.
+# Auth + diary blueprints. Guarded so the legacy prediction endpoints still boot
+# even if DATABASE_URL is not configured.
 # -----------------------------------------------------------------------------
 try:
     _engine = db.get_engine()
+    app.register_blueprint(create_auth_blueprint(_engine))
     app.register_blueprint(create_diary_blueprint(
         _engine, emotion_model, stress_model, combine_rule, normalize_survey_input, STRESS_LABELS,
     ))

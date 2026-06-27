@@ -5,7 +5,6 @@ import numpy as np
 from flask import Flask
 from PIL import Image
 
-import db
 import diary_repository as repo
 import rules
 from diary_routes import create_diary_blueprint
@@ -32,10 +31,16 @@ def _normalize(payload):
 
 def _client(engine):
     app = Flask(__name__)
+    app.secret_key = "test"
     app.register_blueprint(create_diary_blueprint(
         engine, FakeEmotionModel(), FakeStressModel(), rules.combine_rule, _normalize, STRESS_LABELS,
     ))
     return app.test_client()
+
+
+def _login(client, user_key="lan"):
+    with client.session_transaction() as sess:
+        sess["user_key"] = user_key
 
 
 def _png():
@@ -45,22 +50,27 @@ def _png():
     return buf
 
 
+def test_endpoints_require_login(sqlite_engine):
+    client = _client(sqlite_engine)
+    assert client.get("/api/state").status_code == 401
+    assert client.post("/api/checkin").status_code == 401
+    assert client.post("/api/survey", json={}).status_code == 401
+    assert client.get("/api/result").status_code == 401
+
+
 def test_state_endpoint_new_user(sqlite_engine):
     client = _client(sqlite_engine)
-    resp = client.get("/api/state?user_key=Lan")
+    _login(client, "lan")
+    resp = client.get("/api/state")
     assert resp.status_code == 200
     assert resp.get_json()["state"] == "NEW"
-
-
-def test_state_endpoint_requires_user_key(sqlite_engine):
-    client = _client(sqlite_engine)
-    resp = client.get("/api/state?user_key=")
-    assert resp.status_code == 400
+    assert resp.get_json()["user_key"] == "lan"
 
 
 def test_checkin_endpoint(sqlite_engine):
     client = _client(sqlite_engine)
-    resp = client.post("/api/checkin", data={"user_key": "Lan", "image": (_png(), "f.png")},
+    _login(client, "lan")
+    resp = client.post("/api/checkin", data={"image": (_png(), "f.png")},
                        content_type="multipart/form-data")
     body = resp.get_json()
     assert resp.status_code == 200
@@ -70,27 +80,33 @@ def test_checkin_endpoint(sqlite_engine):
 
 def test_checkin_missing_image(sqlite_engine):
     client = _client(sqlite_engine)
-    resp = client.post("/api/checkin", data={"user_key": "Lan"},
-                       content_type="multipart/form-data")
+    _login(client, "lan")
+    resp = client.post("/api/checkin", data={}, content_type="multipart/form-data")
     assert resp.status_code == 400
 
 
 def test_survey_locked_returns_409(sqlite_engine):
     repo.insert_entry(sqlite_engine, "lan", "Happy", 1, 90.0)
     client = _client(sqlite_engine)
-    resp = client.post("/api/survey", json={"user_key": "Lan", **{f"q{i}": 1 for i in range(1, 21)}})
+    _login(client, "lan")
+    resp = client.post("/api/survey", json={**{f"q{i}": 1 for i in range(1, 21)}})
     assert resp.status_code == 409
 
 
-def test_survey_unlocked_and_result(sqlite_engine):
+def test_survey_uses_session_identity_not_body(sqlite_engine):
     old = datetime.now(timezone.utc) - timedelta(days=35)
     repo.insert_entry(sqlite_engine, "lan", "Happy", 1, 90.0, created_at=old)
     client = _client(sqlite_engine)
-    resp = client.post("/api/survey", json={"user_key": "Lan", **{f"q{i}": 1 for i in range(1, 21)}})
+    _login(client, "lan")
+    # A forged user_key in the body must be ignored in favor of the session identity.
+    resp = client.post("/api/survey", json={"user_key": "someoneelse", **{f"q{i}": 1 for i in range(1, 21)}})
     assert resp.status_code == 200
     result = resp.get_json()["result"]
     assert result["stress"]["label"] == "Stress level 1"
     assert result["combined"]["level"].startswith("Mức III ")
-    resp2 = client.get("/api/result?user_key=Lan")
+    # survey was saved under the session user, not the forged one
+    assert repo.has_survey(sqlite_engine, "lan") is True
+    assert repo.has_survey(sqlite_engine, "someoneelse") is False
+    resp2 = client.get("/api/result")
     assert resp2.status_code == 200
     assert resp2.get_json()["result"]["combined"]["level"].startswith("Mức III ")

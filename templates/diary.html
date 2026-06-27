@@ -18,6 +18,7 @@
     * { box-sizing: border-box; }
     body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--ink); }
     .wrap { max-width: 720px; margin: 0 auto; padding: 48px 20px 80px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; }
     .brand { font-weight: 800; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
     h1 { font-size: clamp(1.8rem, 1.2rem + 2vw, 2.6rem); font-weight: 800; margin: 8px 0 4px; }
     .lede { color: var(--muted); margin: 0 0 32px; line-height: 1.6; }
@@ -55,19 +56,39 @@
 </head>
 <body>
   <main class="wrap">
-    <div class="brand">MAXA · Nhật ký cảm xúc</div>
+    <div class="topbar">
+      <div class="brand">MAXA · Nhật ký cảm xúc</div>
+      <button id="logoutBtn" class="btn ghost hidden" style="padding:8px 14px;font-size:13px">Đăng xuất</button>
+    </div>
     <h1>Hành trình 30 ngày của bạn</h1>
     <p class="lede">Mỗi ngày một tấm ảnh khuôn mặt. Sau 30 ngày, làm khảo sát để nhận kết quả tổng hợp. Ảnh chỉ được phân tích tức thời và không được lưu lại.</p>
 
-    <!-- IDENTIFY -->
-    <section id="view-identify" class="card hidden">
-      <h2 style="margin:0 0 6px">Bạn là ai?</h2>
-      <p class="lede" style="margin:0">Nhập tên hoặc mã học sinh để mở nhật ký của bạn.</p>
-      <div class="field">
-        <input id="userKey" type="text" placeholder="VD: Lan, HS2026..." autocomplete="off" maxlength="120" />
-        <button class="btn" id="startBtn">Mở nhật ký</button>
+    <!-- AUTH (login / register) -->
+    <section id="view-auth" class="card hidden">
+      <div id="loginForm">
+        <h2 style="margin:0 0 6px">Đăng nhập</h2>
+        <p class="lede" style="margin:0">Đăng nhập để mở nhật ký của bạn.</p>
+        <div class="field" style="flex-direction:column">
+          <input id="loginUser" type="text" placeholder="Tên đăng nhập" autocomplete="username" maxlength="120" />
+          <input id="loginPass" type="password" placeholder="Mật khẩu" autocomplete="current-password" />
+        </div>
+        <div style="margin-top:14px"><button class="btn" id="loginBtn">Đăng nhập</button></div>
+        <div class="err" id="loginErr"></div>
+        <p class="lede" style="margin:14px 0 0;font-size:14px">Chưa có tài khoản?
+          <a href="#" id="toRegister" style="color:var(--accent);font-weight:600">Đăng ký</a></p>
       </div>
-      <div class="err" id="identifyErr"></div>
+      <div id="registerForm" class="hidden">
+        <h2 style="margin:0 0 6px">Đăng ký</h2>
+        <p class="lede" style="margin:0">Tạo tài khoản mới (mật khẩu tối thiểu 8 ký tự).</p>
+        <div class="field" style="flex-direction:column">
+          <input id="regUser" type="text" placeholder="Tên đăng nhập" autocomplete="username" maxlength="120" />
+          <input id="regPass" type="password" placeholder="Mật khẩu (≥ 8 ký tự)" autocomplete="new-password" />
+        </div>
+        <div style="margin-top:14px"><button class="btn" id="registerBtn">Tạo tài khoản</button></div>
+        <div class="err" id="registerErr"></div>
+        <p class="lede" style="margin:14px 0 0;font-size:14px">Đã có tài khoản?
+          <a href="#" id="toLogin" style="color:var(--accent);font-weight:600">Đăng nhập</a></p>
+      </div>
     </section>
 
     <!-- CHECK-IN -->
