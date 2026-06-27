@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAXA · Nhật ký cảm xúc 30 ngày</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"
+          integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4"
+          crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <style>
+    :root {
+      --bg: #fffdf7; --surface: #ffffff; --ink: #2b2118; --muted: #8a7b67;
+      --accent: #f59e0b; --accent-soft: #fff3d6; --line: #f0e6d2;
+      --happy: #34d399; --neutral: #fbbf24; --sad: #fb7185;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 48px 20px 80px; }
+    .brand { font-weight: 800; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+    h1 { font-size: clamp(1.8rem, 1.2rem + 2vw, 2.6rem); font-weight: 800; margin: 8px 0 4px; }
+    .lede { color: var(--muted); margin: 0 0 32px; line-height: 1.6; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 28px; box-shadow: 0 12px 40px -28px rgba(120,90,30,.5); }
+    .card + .card { margin-top: 20px; }
+    .field { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    input[type=text] { flex: 1; min-width: 180px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; font-size: 16px; font-family: inherit; }
+    input[type=text]:focus { outline: none; border-color: var(--accent); }
+    .btn { border: none; cursor: pointer; font-family: inherit; font-weight: 600; font-size: 15px; padding: 14px 22px; border-radius: 14px; background: var(--accent); color: #fff; transition: transform .15s ease, background .2s ease; }
+    .btn:hover { background: #e08c04; transform: translateY(-1px); }
+    .btn.ghost { background: var(--accent-soft); color: #b4730a; }
+    .hidden { display: none; }
+    .countdown { font-size: 13px; color: var(--muted); margin-top: 18px; text-align: center; }
+    .countdown b { color: var(--accent); }
+    .today-pill { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: var(--accent-soft); color: #92600a; font-weight: 600; margin-top: 18px; }
+    .stat-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 20px; }
+    .stat { background: var(--accent-soft); border-radius: 16px; padding: 16px; }
+    .stat .n { font-size: 28px; font-weight: 800; }
+    .stat .k { font-size: 12px; color: var(--muted); }
+    .chart-box { margin-top: 22px; }
+    .uploader { border: 2px dashed var(--line); border-radius: 16px; padding: 24px; text-align: center; background: #fffaf0; }
+    .preview { max-height: 220px; border-radius: 14px; margin-top: 14px; display: none; }
+    .q-head { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .bar { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; }
+    .bar > span { display: block; height: 100%; background: var(--accent); width: 5%; transition: width .3s ease; }
+    .q-text { font-size: 18px; font-weight: 600; margin: 18px 0; }
+    .range { width: 100%; accent-color: var(--accent); }
+    .range-val { text-align: center; font-weight: 700; color: var(--accent); font-size: 20px; }
+    .nav { display: flex; justify-content: space-between; margin-top: 22px; }
+    .verdict { border-radius: 18px; padding: 22px; margin-top: 18px; border: 1px solid var(--line); }
+    ul.recs { padding-left: 18px; line-height: 1.7; color: #4a3d2c; }
+    .err { color: #c2410c; font-size: 14px; margin-top: 12px; min-height: 18px; }
+    .spinner { text-align: center; color: var(--muted); padding: 18px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="brand">MAXA · Nhật ký cảm xúc</div>
+    <h1>Hành trình 30 ngày của bạn</h1>
+    <p class="lede">Mỗi ngày một tấm ảnh khuôn mặt. Sau 30 ngày, làm khảo sát để nhận kết quả tổng hợp. Ảnh chỉ được phân tích tức thời và không được lưu lại.</p>
+
+    <!-- IDENTIFY -->
+    <section id="view-identify" class="card hidden">
+      <h2 style="margin:0 0 6px">Bạn là ai?</h2>
+      <p class="lede" style="margin:0">Nhập tên hoặc mã học sinh để mở nhật ký của bạn.</p>
+      <div class="field">
+        <input id="userKey" type="text" placeholder="VD: Lan, HS2026..." autocomplete="off" maxlength="120" />
+        <button class="btn" id="startBtn">Mở nhật ký</button>
+      </div>
+      <div class="err" id="identifyErr"></div>
+    </section>
+
+    <!-- CHECK-IN -->
+    <section id="view-checkin" class="card hidden">
+      <h2 style="margin:0 0 6px" id="checkinHello">Chào bạn</h2>
+      <div class="uploader">
+        <input id="photo" type="file" accept="image/*" class="hidden" />
+        <button class="btn ghost" id="pickBtn">Chọn / chụp ảnh khuôn mặt</button>
+        <img id="preview" class="preview" alt="preview" />
+        <div style="margin-top:16px">
+          <button class="btn" id="checkinBtn">Ghi nhật ký hôm nay</button>
+        </div>
+      </div>
+      <div id="todayPill" class="today-pill hidden"></div>
+      <div class="countdown" id="countdown"></div>
+      <div class="err" id="checkinErr"></div>
+
+      <div class="stat-row">
+        <div class="stat"><div class="n" id="statAvg">–</div><div class="k">Điểm cảm xúc trung bình</div></div>
+        <div class="stat"><div class="n" id="statDays">0</div><div class="k">Số ngày đã ghi</div></div>
+      </div>
+      <div class="chart-box"><canvas id="trendChart" height="160"></canvas></div>
+      <div class="chart-box"><canvas id="breakdownChart" height="160"></canvas></div>
+    </section>
+
+    <!-- SURVEY -->
+    <section id="view-survey" class="card hidden">
+      <h2 style="margin:0 0 6px">Khảo sát cuối hành trình</h2>
+      <p class="lede" style="margin:0 0 8px">Đã đủ 30 ngày. Hoàn thành 20 câu để nhận kết quả tổng hợp.</p>
+      <div class="q-head"><span id="qCounter">Câu 1/20</span><span id="qPercent">5%</span></div>
+      <div class="bar"><span id="qBar"></span></div>
+      <div id="qBody">
+        <div class="q-text" id="qText"></div>
+        <input id="qRange" class="range" type="range" />
+        <div class="range-val" id="qVal">0</div>
+      </div>
+      <div class="nav">
+        <button class="btn ghost" id="qPrev" disabled>Câu trước</button>
+        <button class="btn" id="qNext">Câu tiếp theo</button>
+      </div>
+      <div class="err" id="surveyErr"></div>
+    </section>
+
+    <!-- RESULT -->
+    <section id="view-result" class="card hidden">
+      <h2 style="margin:0 0 6px">Kết quả tổng hợp 30 ngày</h2>
+      <div class="verdict" id="verdictCard">
+        <div style="font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)">Mức cảnh báo chung</div>
+        <div style="font-size:26px;font-weight:800;margin:6px 0" id="verdictLevel"></div>
+        <p id="verdictExplain" style="line-height:1.6;color:#4a3d2c"></p>
+        <ul class="recs" id="verdictRecs"></ul>
+      </div>
+      <div class="stat-row">
+        <div class="stat"><div class="n" id="rStress">–</div><div class="k">Kết quả khảo sát stress</div></div>
+        <div class="stat"><div class="n" id="rRep">–</div><div class="k">Cảm xúc đại diện 30 ngày</div></div>
+      </div>
+      <p id="rStressAnalysis" class="lede" style="margin-top:16px"></p>
+      <div class="chart-box"><canvas id="resultTrend" height="160"></canvas></div>
+      <div class="chart-box"><canvas id="resultBreakdown" height="160"></canvas></div>
+    </section>
+  </main>
+
+  <script>window.FEATURE_CONFIG = {{ feature_config|tojson if feature_config else '[]' }};</script>
+  <script src="{{ url_for('static', filename='diary.js') }}"></script>
+</body>
+</html>
