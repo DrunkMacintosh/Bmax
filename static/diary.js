@@ -36,7 +36,6 @@ function showOnly(viewId) {
   viewId === 'view-auth' ? hide('logoutBtn') : show('logoutBtn');
   if (viewId === 'view-checkin') startCamera();
   else stopCamera();
-  if (viewId !== 'view-finale') hide('surveyOverlay');
 }
 
 async function api(path, options) {
@@ -52,13 +51,13 @@ async function api(path, options) {
 
 function renderState(payload) {
   if (payload.state === 'COMPLETE' && payload.result) {
-    renderFinaleComplete(payload.result);
     showOnly('view-finale');
+    enterResult(payload.result, false);
     return;
   }
   if (payload.state === 'SURVEY_READY') {
-    renderFinaleSurvey(payload.summary);
     showOnly('view-finale');
+    enterSurvey(payload.summary, false);
     return;
   }
   $('checkinHello').innerHTML = '';
@@ -166,7 +165,16 @@ async function sendCheckin() {
     setCountdownDays(out.days_until_survey);
     renderSummary(out.summary, 'trendChart', 'breakdownChart', 'statAvg', 'statDays');
     resetCapture();
-    if (out.state === 'SURVEY_READY') { renderFinaleSurvey(out.summary); showOnly('view-finale'); }
+    if (out.state === 'SURVEY_READY') {
+      // headline slides away to the left, the screen fades, then the survey morphs in.
+      const cv = $('view-checkin');
+      cv.classList.add('leaving');
+      setTimeout(() => {
+        cv.classList.remove('leaving');
+        showOnly('view-finale');
+        enterSurvey(out.summary, true); // shake + morph
+      }, 470);
+    }
   } catch (e) {
     $('checkinErr').textContent = e.message;
     resetCapture();
@@ -292,26 +300,30 @@ $('qNext').addEventListener('click', async () => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...answers }),
     });
-    renderFinaleComplete(out.result);
+    enterResult(out.result, true);
   } catch (e) { $('surveyErr').textContent = e.message; }
 });
 
-/* ---------- finale (analysis + survey overlay + verdict) ---------- */
-// 30 days done, survey not yet taken: centered analysis with the survey overlaid.
-function renderFinaleSurvey(summary) {
+/* ---------- finale (two animated phones) ---------- */
+function setMode(mode) {
+  const f = $('view-finale');
+  f.classList.remove('mode-survey', 'mode-result');
+  f.classList.add(mode);
+}
+function replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+// 30 days done, survey not taken: main phone shows the survey (analysis tucked behind).
+function enterSurvey(summary, withShake) {
+  setMode('mode-survey');
+  hide('verdictPane');
+  show('surveyPane');
   renderSummary(summary, 'resultTrend', 'resultBreakdown', 'finaleAvg', 'finaleDays');
-  hide('verdictBlock');
-  hide('ruleBlock');
-  show('surveyOverlay');
   startSurvey();
+  if (withShake) replay($('mainPhone'), 'shake');
+  replay($('surveyPane'), 'morph-in');
 }
 
-// Survey done: hide the overlay and reveal the stress verdict + emotion analysis.
-function renderFinaleComplete(result) {
-  renderSummary(result.summary, 'resultTrend', 'resultBreakdown', 'finaleAvg', 'finaleDays');
-  hide('surveyOverlay');
-  show('verdictBlock');
-  show('ruleBlock');
+function fillVerdict(result) {
   const c = result.combined || {};
   $('verdictLevel').textContent = c.level || '—';
   $('verdictExplain').textContent = c.explanation || '';
@@ -324,6 +336,16 @@ function renderFinaleComplete(result) {
   document.querySelectorAll('.rule-table td.active').forEach((td) => td.classList.remove('active'));
   const cell = document.querySelector(`.rule-table td[data-key="${result.stress.label}|${result.representative}"]`);
   if (cell) cell.classList.add('active');
+}
+
+// Survey done: analysis phone pops out to the left; main phone shows the verdict.
+function enterResult(result, animate) {
+  setMode('mode-result');
+  renderSummary(result.summary, 'resultTrend', 'resultBreakdown', 'finaleAvg', 'finaleDays');
+  fillVerdict(result);
+  hide('surveyPane');
+  show('verdictPane');
+  if (animate) replay($('verdictPane'), 'morph-in');
 }
 
 /* ---------- boot ---------- */
