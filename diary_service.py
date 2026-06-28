@@ -24,14 +24,16 @@ def _today(today):
 
 def _state_for(engine, user_key, today) -> str:
     first = repo.first_checkin_date(engine, user_key)
-    return dl.compute_state(first, repo.has_survey(engine, user_key), today)
+    logged = repo.count_logged_days(engine, user_key)
+    return dl.compute_state(first, repo.has_survey(engine, user_key), today, logged)
 
 
 def get_state_payload(engine, raw_user_key, today=None) -> dict:
     user_key = dl.normalize_user_key(raw_user_key)
     today = _today(today)
     first = repo.first_checkin_date(engine, user_key)
-    state = dl.compute_state(first, repo.has_survey(engine, user_key), today)
+    logged = repo.count_logged_days(engine, user_key)
+    state = dl.compute_state(first, repo.has_survey(engine, user_key), today, logged)
     summary = dl.build_summary(repo.fetch_window_entries(engine, user_key, today=today))
     # The combined verdict needs combine_rule, which is injected at the route layer.
     # The route fills payload["result"] for COMPLETE users; keep this independent of the rule.
@@ -39,7 +41,7 @@ def get_state_payload(engine, raw_user_key, today=None) -> dict:
         "ok": True,
         "state": state,
         "user_key": user_key,
-        "days_until_survey": dl.days_until_survey(first, today),
+        "days_until_survey": dl.days_until_survey(first, today, logged),
         "summary": summary,
         "result": None,
     }
@@ -56,12 +58,13 @@ def process_checkin(engine, emotion_model, raw_user_key, image_bytes, today=None
     score = dl.label_to_score(label)
     repo.insert_entry(engine, user_key, label, score, prediction["confidence"])
     first = repo.first_checkin_date(engine, user_key)
+    logged = repo.count_logged_days(engine, user_key)
     summary = dl.build_summary(repo.fetch_window_entries(engine, user_key, today=today))
     return {
         "ok": True,
         "today": {"label": label, "confidence": prediction["confidence"], "score": score},
-        "state": dl.compute_state(first, repo.has_survey(engine, user_key), today),
-        "days_until_survey": dl.days_until_survey(first, today),
+        "state": dl.compute_state(first, repo.has_survey(engine, user_key), today, logged),
+        "days_until_survey": dl.days_until_survey(first, today, logged),
         "summary": summary,
     }
 

@@ -89,18 +89,31 @@ def build_summary(entries: list[dict]) -> dict:
     }
 
 
-def days_until_survey(first_date: date | None, today: date) -> int:
+def _survey_unlocked(first_date: date | None, today: date, logged_days: int) -> bool:
+    """Survey unlocks when EITHER 30 calendar days have passed since the first
+    check-in, OR the user has logged 30 distinct days (finished early)."""
     if first_date is None:
-        return 0
-    elapsed = (today - first_date).days
-    return max(0, SURVEY_UNLOCK_DAYS - elapsed)
+        return False
+    if (today - first_date).days >= SURVEY_UNLOCK_DAYS:
+        return True
+    return logged_days >= SURVEY_UNLOCK_DAYS
 
 
-def compute_state(first_date: date | None, has_survey: bool, today: date) -> str:
+def days_until_survey(first_date: date | None, today: date, logged_days: int) -> int:
+    """Days remaining until the survey unlocks — the sooner of the two paths
+    (calendar days elapsed, or distinct days logged)."""
+    if first_date is None:
+        return SURVEY_UNLOCK_DAYS
+    by_calendar = SURVEY_UNLOCK_DAYS - (today - first_date).days
+    by_count = SURVEY_UNLOCK_DAYS - logged_days
+    return max(0, min(by_calendar, by_count))
+
+
+def compute_state(first_date: date | None, has_survey: bool, today: date, logged_days: int) -> str:
     if has_survey:
         return "COMPLETE"
-    if first_date is None:
+    if first_date is None or logged_days <= 0:
         return "NEW"
-    if (today - first_date).days >= SURVEY_UNLOCK_DAYS:
+    if _survey_unlocked(first_date, today, logged_days):
         return "SURVEY_READY"
     return "COLLECTING"

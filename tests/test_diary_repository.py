@@ -29,6 +29,14 @@ def test_first_checkin_date(sqlite_engine):
     assert repo.first_checkin_date(sqlite_engine, "lan") == _dt(5).date()
 
 
+def test_count_logged_days_counts_distinct_dates(sqlite_engine):
+    assert repo.count_logged_days(sqlite_engine, "lan") == 0
+    repo.insert_entry(sqlite_engine, "lan", "Happy", 1, 90.0, created_at=_dt(0))
+    repo.insert_entry(sqlite_engine, "lan", "Sad", -1, 90.0, created_at=_dt(0))  # same day
+    repo.insert_entry(sqlite_engine, "lan", "Neutral", 0, 90.0, created_at=_dt(1))
+    assert repo.count_logged_days(sqlite_engine, "lan") == 2
+
+
 def test_survey_save_and_fetch(sqlite_engine):
     assert repo.has_survey(sqlite_engine, "lan") is False
     assert repo.fetch_survey(sqlite_engine, "lan") is None

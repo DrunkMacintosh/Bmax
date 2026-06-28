@@ -100,18 +100,26 @@ def test_build_summary_populated():
     assert s["days_logged"] == 2
 
 
-def test_days_until_survey_counts_down():
+def test_days_until_survey_hybrid():
     first = date(2026, 6, 1)
-    assert dl.days_until_survey(first, date(2026, 6, 1)) == 30
-    assert dl.days_until_survey(first, date(2026, 6, 21)) == 10
-    assert dl.days_until_survey(first, date(2026, 7, 1)) == 0
-    assert dl.days_until_survey(None, date(2026, 7, 1)) == 0
+    assert dl.days_until_survey(first, date(2026, 6, 1), 0) == 30
+    # 20 calendar days elapsed, 5 logged -> sooner path = min(10, 25) = 10
+    assert dl.days_until_survey(first, date(2026, 6, 21), 5) == 10
+    # 30 calendar days elapsed -> unlocked
+    assert dl.days_until_survey(first, date(2026, 7, 1), 5) == 0
+    # finished 30 logged days after only 10 calendar days -> unlocked (count path)
+    assert dl.days_until_survey(first, date(2026, 6, 11), 30) == 0
+    # no entries yet
+    assert dl.days_until_survey(None, date(2026, 7, 1), 0) == 30
 
 
-def test_compute_state_transitions():
+def test_compute_state_hybrid():
     today = date(2026, 7, 1)
-    assert dl.compute_state(None, False, today) == "NEW"
-    assert dl.compute_state(date(2026, 6, 20), False, today) == "COLLECTING"
-    assert dl.compute_state(date(2026, 6, 1), False, today) == "SURVEY_READY"  # exactly 30 days
-    assert dl.compute_state(date(2026, 6, 1), True, today) == "COMPLETE"
-    assert dl.compute_state(date(2026, 6, 20), True, today) == "COMPLETE"  # survey row wins
+    assert dl.compute_state(None, False, today, 0) == "NEW"
+    assert dl.compute_state(date(2026, 6, 20), False, today, 11) == "COLLECTING"
+    # calendar path: exactly 30 days since first check-in
+    assert dl.compute_state(date(2026, 6, 1), False, today, 5) == "SURVEY_READY"
+    # count path: finished 30 logged days in only 11 calendar days
+    assert dl.compute_state(date(2026, 6, 20), False, today, 30) == "SURVEY_READY"
+    # survey row always wins
+    assert dl.compute_state(date(2026, 6, 20), True, today, 5) == "COMPLETE"

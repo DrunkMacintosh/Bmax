@@ -47,6 +47,15 @@ def first_checkin_date(engine: Engine, user_key) -> date | None:
         return conn.execute(stmt).scalar()
 
 
+def count_logged_days(engine: Engine, user_key) -> int:
+    """Number of distinct calendar days the user has checked in (all-time)."""
+    stmt = select(func.count(func.distinct(emotion_entries.c.entry_date))).where(
+        emotion_entries.c.user_key == user_key
+    )
+    with engine.connect() as conn:
+        return conn.execute(stmt).scalar() or 0
+
+
 def has_survey(engine: Engine, user_key) -> bool:
     stmt = select(func.count()).select_from(diary_surveys).where(
         diary_surveys.c.user_key == user_key
