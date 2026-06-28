@@ -100,13 +100,13 @@ function goToCheckin(payload) {
   startCamera();
 }
 
-// camera → survey: analysis phone drifts away left, main phone shakes & morphs into the survey.
+// camera → survey: the transition stays INSIDE the main phone. Nothing outside it
+// moves — the left phone and headline stay put; the main phone shakes and its
+// screen morphs camera → survey, as if it's all happening on the device.
 function goToSurvey(summary, animate) {
   stopCamera();
-  renderAnalysis(summary);            // keep the left phone's data ready for the pop-back later
-  $('stageHead').classList.add('gone');
+  renderAnalysis(summary);
   hide('camPane'); hide('verdictPane'); show('surveyPane');
-  setStageMode('survey');
   startSurvey();
   if (animate) replay($('mainPhone'), 'shake');
   replay($('surveyPane'), 'morph-in');
@@ -127,14 +127,13 @@ function fillVerdict(result) {
   if (cell) cell.classList.add('active');
 }
 
-// survey → result: analysis phone pops from the middle out to the left; main phone shows the verdict.
+// survey → result: again contained to the main phone — its screen morphs into the
+// verdict. The left phone (emotion status) stays in place and just refreshes.
 function goToResult(result, animate) {
   renderAnalysis(result.summary);
   fillVerdict(result);
-  $('stageHead').classList.add('gone');
   hide('camPane'); hide('surveyPane'); show('verdictPane');
-  setStageMode('result');
-  if (animate) { replay($('leftPhone'), 'pop-left'); replay($('verdictPane'), 'morph-in'); }
+  if (animate) replay($('verdictPane'), 'morph-in');
 }
 
 function renderState(payload) {

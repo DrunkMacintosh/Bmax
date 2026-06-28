@@ -213,18 +213,19 @@
     /* analysis phone pops from the middle out to the left when the result appears */
     @keyframes popFromMiddle { 0% { opacity: 0; transform: translateX(210px) scale(.9); } 100% { opacity: 1; transform: none; } }
     .pop-left { animation: popFromMiddle 1s var(--ease); }
-    /* content morph (camera→survey, survey→verdict) + main-phone shake */
-    @keyframes paneIn { from { opacity: 0; transform: scale(.98) translateY(8px); } to { opacity: 1; transform: none; } }
-    .morph-in { animation: paneIn .8s var(--ease); }
+    /* content morph happens INSIDE the main phone; the phone itself shakes once. */
+    @keyframes paneIn { from { opacity: 0; transform: scale(.95) translateY(16px); } to { opacity: 1; transform: none; } }
+    .morph-in { animation: paneIn 1.2s var(--ease); }
     @keyframes shakeMorph {
-      0% { transform: translateY(12px) scale(.95); opacity: .25; }
-      30% { opacity: 1; transform: translateX(-5px); }
-      45% { transform: translateX(5px); }
-      60% { transform: translateX(-3px); }
-      78% { transform: translateX(2px); }
+      0% { transform: translateY(18px) scale(.93); opacity: .2; }
+      18% { opacity: 1; }
+      34% { transform: translateX(-10px) rotate(-1.2deg); }
+      50% { transform: translateX(10px) rotate(1.2deg); }
+      64% { transform: translateX(-7px) rotate(-.8deg); }
+      78% { transform: translateX(4px) rotate(.4deg); }
       100% { transform: none; opacity: 1; }
     }
-    .shake { animation: shakeMorph 1.2s var(--ease); }
+    .shake { animation: shakeMorph 1.7s var(--ease); }
     @media (prefers-reduced-motion: reduce) {
       .stage-phone, .stage-head { transition: none; }
       .morph-in, .shake, .pop-left { animation: none; }
@@ -418,6 +419,6 @@
   </main>
 
   <script>window.FEATURE_CONFIG = {{ feature_config|tojson if feature_config else '[]' }};</script>
-  <script src="{{ url_for('static', filename='diary.js', v='3') }}"></script>
+  <script src="{{ url_for('static', filename='diary.js', v='4') }}"></script>
 </body>
 </html>
