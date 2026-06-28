@@ -192,27 +192,27 @@
     .finale.mode-survey #analysisPhone { display: none; } /* mobile: just the main phone */
     @media (min-width: 900px) {
       .finale { flex-direction: row; justify-content: center; align-items: flex-start; gap: 30px; }
-      .finale-phone { width: 340px; max-width: none; transition: transform .6s var(--ease), opacity .55s var(--ease), margin-right .6s var(--ease); }
+      .finale-phone { width: 340px; max-width: none; transition: transform 1.1s var(--ease), opacity .9s var(--ease), margin-right 1.1s var(--ease); }
       /* survey mode: only the main phone is visible & centered (analysis tucked behind, out of flow) */
       .finale.mode-survey #analysisPhone { display: block; opacity: 0; transform: translateX(64%) scale(.82); pointer-events: none; margin-right: -370px; }
       /* result mode: analysis pops out to its left slot; the main phone slides right */
       .finale.mode-result #analysisPhone { opacity: 1; transform: none; margin-right: 0; }
     }
     /* content morph (camera→survey, survey→verdict) + phone shake */
-    @keyframes paneIn { from { opacity: 0; transform: scale(.97) translateY(6px); } to { opacity: 1; transform: none; } }
-    .morph-in { animation: paneIn .42s var(--ease); }
+    @keyframes paneIn { from { opacity: 0; transform: scale(.98) translateY(8px); } to { opacity: 1; transform: none; } }
+    .morph-in { animation: paneIn .8s var(--ease); }
     @keyframes shakeMorph {
-      0% { transform: translateY(10px) scale(.95); opacity: .25; }
-      25% { opacity: 1; transform: translateX(-6px); }
-      40% { transform: translateX(6px); }
-      55% { transform: translateX(-4px); }
-      70% { transform: translateX(3px); }
+      0% { transform: translateY(12px) scale(.95); opacity: .2; }
+      30% { opacity: 1; transform: translateX(-5px); }
+      45% { transform: translateX(5px); }
+      60% { transform: translateX(-3px); }
+      78% { transform: translateX(2px); }
       100% { transform: none; opacity: 1; }
     }
-    .shake { animation: shakeMorph .7s var(--ease); }
+    .shake { animation: shakeMorph 1.2s var(--ease); }
     /* check-in leaving: headline slides away to the left, the screen fades */
-    #view-checkin { transition: opacity .42s ease; }
-    .intro { transition: transform .45s var(--ease), opacity .45s ease; }
+    #view-checkin { transition: opacity .75s ease; }
+    .intro { transition: transform .75s var(--ease), opacity .75s ease; }
     #view-checkin.leaving { opacity: 0; }
     #view-checkin.leaving .intro { transform: translateX(-72px); opacity: 0; }
     @media (prefers-reduced-motion: reduce) {
@@ -444,6 +444,6 @@
   </main>
 
   <script>window.FEATURE_CONFIG = {{ feature_config|tojson if feature_config else '[]' }};</script>
-  <script src="{{ url_for('static', filename='diary.js') }}"></script>
+  <script src="{{ url_for('static', filename='diary.js', v='2') }}"></script>
 </body>
 </html>

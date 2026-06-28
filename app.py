@@ -38,6 +38,8 @@ app.config.update(
     SESSION_COOKIE_SAMESITE='Lax',
     # Set COOKIE_SECURE=1 in production (HTTPS); leave off for local http testing.
     SESSION_COOKIE_SECURE=os.environ.get('COOKIE_SECURE', '0') == '1',
+    # Don't let browsers cache static JS/CSS — avoids stale diary.js during iteration.
+    SEND_FILE_MAX_AGE_DEFAULT=0,
 )
 
 # -----------------------------------------------------------------------------

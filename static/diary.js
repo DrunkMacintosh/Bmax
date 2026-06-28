@@ -173,7 +173,7 @@ async function sendCheckin() {
         cv.classList.remove('leaving');
         showOnly('view-finale');
         enterSurvey(out.summary, true); // shake + morph
-      }, 470);
+      }, 760);
     }
   } catch (e) {
     $('checkinErr').textContent = e.message;
