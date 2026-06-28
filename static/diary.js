@@ -30,12 +30,13 @@ function setCountdownDays(days) {
 }
 
 function showOnly(viewId) {
-  ['view-auth', 'view-checkin', 'view-survey', 'view-result'].forEach((v) =>
+  ['view-auth', 'view-checkin', 'view-finale'].forEach((v) =>
     v === viewId ? show(v) : hide(v)
   );
   viewId === 'view-auth' ? hide('logoutBtn') : show('logoutBtn');
   if (viewId === 'view-checkin') startCamera();
   else stopCamera();
+  if (viewId !== 'view-finale') hide('surveyOverlay');
 }
 
 async function api(path, options) {
@@ -51,13 +52,13 @@ async function api(path, options) {
 
 function renderState(payload) {
   if (payload.state === 'COMPLETE' && payload.result) {
-    renderResult(payload.result);
-    showOnly('view-result');
+    renderFinaleComplete(payload.result);
+    showOnly('view-finale');
     return;
   }
   if (payload.state === 'SURVEY_READY') {
-    startSurvey();
-    showOnly('view-survey');
+    renderFinaleSurvey(payload.summary);
+    showOnly('view-finale');
     return;
   }
   $('checkinHello').innerHTML = '';
@@ -165,7 +166,7 @@ async function sendCheckin() {
     setCountdownDays(out.days_until_survey);
     renderSummary(out.summary, 'trendChart', 'breakdownChart', 'statAvg', 'statDays');
     resetCapture();
-    if (out.state === 'SURVEY_READY') { startSurvey(); showOnly('view-survey'); }
+    if (out.state === 'SURVEY_READY') { renderFinaleSurvey(out.summary); showOnly('view-finale'); }
   } catch (e) {
     $('checkinErr').textContent = e.message;
     resetCapture();
@@ -213,8 +214,11 @@ function donutChart(canvasId, existing, breakdown) {
 }
 
 function renderSummary(summary, trendId, breakdownId, avgId, daysId) {
-  $(avgId).textContent = summary.average === null ? '–' : summary.average.toFixed(2);
+  // Show the average EMOTION (emoji + label), not the raw score.
+  const rep = summary.representative;
+  $(avgId).textContent = summary.average === null ? '–' : `${EMOJI[rep]} ${rep}`;
   $(avgId).style.color = BANDS[summary.band].color;
+  $(avgId).style.fontSize = '1.35rem';
   $(daysId).textContent = summary.days_logged;
   if (trendId === 'trendChart') trendChart = moodChart(trendId, trendChart, summary.trend);
   else resultTrendChart = moodChart(trendId, resultTrendChart, summary.trend);
@@ -288,23 +292,35 @@ $('qNext').addEventListener('click', async () => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...answers }),
     });
-    renderResult(out.result);
-    showOnly('view-result');
+    renderFinaleComplete(out.result);
   } catch (e) { $('surveyErr').textContent = e.message; }
 });
 
-/* ---------- result ---------- */
-function renderResult(result) {
+/* ---------- finale (analysis + survey overlay + verdict) ---------- */
+// 30 days done, survey not yet taken: centered analysis with the survey overlaid.
+function renderFinaleSurvey(summary) {
+  renderSummary(summary, 'resultTrend', 'resultBreakdown', 'finaleAvg', 'finaleDays');
+  hide('verdictBlock');
+  hide('ruleBlock');
+  show('surveyOverlay');
+  startSurvey();
+}
+
+// Survey done: hide the overlay and reveal the stress verdict + emotion analysis.
+function renderFinaleComplete(result) {
+  renderSummary(result.summary, 'resultTrend', 'resultBreakdown', 'finaleAvg', 'finaleDays');
+  hide('surveyOverlay');
+  show('verdictBlock');
+  show('ruleBlock');
   const c = result.combined || {};
   $('verdictLevel').textContent = c.level || '—';
   $('verdictExplain').textContent = c.explanation || '';
   $('verdictRecs').replaceChildren(...(c.recommendations || []).map((r) => {
     const li = document.createElement('li'); li.textContent = r; return li;
   }));
+  $('rStress').textContent = result.stress.label;
+  $('rRep').textContent = `${EMOJI[result.representative]} ${result.representative}`;
   $('rStressAnalysis').textContent = result.stress.analysis || '';
-  renderSummary(result.summary, 'resultTrend', 'resultBreakdown', 'rStress', 'rRep');
-  $('rStress').style.color = ''; $('rStress').textContent = result.stress.label;
-  $('rRep').style.color = ''; $('rRep').textContent = `${EMOJI[result.representative]} ${result.representative}`;
   document.querySelectorAll('.rule-table td.active').forEach((td) => td.classList.remove('active'));
   const cell = document.querySelector(`.rule-table td[data-key="${result.stress.label}|${result.representative}"]`);
   if (cell) cell.classList.add('active');

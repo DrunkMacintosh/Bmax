@@ -186,6 +186,10 @@
     .rule-table td.active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
     .rule-cap { font-size: 12px; color: var(--faint); margin-top: 10px; }
 
+    /* survey overlay (sits on top of the centered analysis) */
+    .overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 18px; background: rgba(8,7,5,.62); backdrop-filter: blur(7px); animation: rise .3s var(--ease); }
+    .overlay-card { width: 100%; max-width: 440px; max-height: 88vh; overflow-y: auto; background: linear-gradient(180deg, var(--surface), var(--bg-2)); border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: 26px; box-shadow: 0 50px 90px -30px #000; }
+
     .reveal { opacity: 0; transform: translateY(14px); animation: rise .6s var(--ease) forwards; }
     @keyframes rise { to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) {
@@ -301,7 +305,7 @@
         <div class="screen">
         <div class="sec-h">Lịch sử 30 ngày <small>Trung bình &amp; phân bố</small></div>
         <div class="stats">
-          <div class="stat"><div class="n" id="statAvg">–</div><div class="k">Điểm cảm xúc trung bình</div></div>
+          <div class="stat"><div class="n" id="statAvg">–</div><div class="k">Cảm xúc trung bình</div></div>
           <div class="stat"><div class="n" id="statDays">0</div><div class="k">Số ngày đã ghi</div></div>
         </div>
         <div class="chart-box"><canvas id="trendChart" height="150"></canvas></div>
@@ -310,66 +314,82 @@
       </div>
     </section>
 
-    <!-- SURVEY -->
-    <section id="view-survey" class="card reveal hidden stage-center">
-      <h2 class="auth-h">Khảo sát cuối hành trình</h2>
-      <p class="auth-sub">Đã đủ 30 ngày — hoàn thành 20 câu để nhận kết quả tổng hợp.</p>
-      <div class="q-top"><span id="qCounter">Câu 1/20</span><span id="qPercent">5%</span></div>
-      <div class="bar"><span id="qBar"></span></div>
-      <div class="q-text" id="qText"></div>
-      <input id="qRange" class="range" type="range" />
-      <div class="range-val" id="qVal">0</div>
-      <div class="nav">
-        <button class="btn ghost" id="qPrev" disabled>Câu trước</button>
-        <button class="btn" id="qNext">Câu tiếp theo</button>
+    <!-- FINALE: analysis centered; survey overlays it; verdict revealed after -->
+    <section id="view-finale" class="stage-center hidden">
+      <!-- verdict (shown after the survey) -->
+      <div id="verdictBlock" class="card reveal hidden" style="margin-bottom:16px">
+        <h2 class="result-h">Kết quả tổng hợp 30 ngày</h2>
+        <div class="verdict" id="verdictCard">
+          <div class="cap">Mức cảnh báo chung</div>
+          <div class="lv" id="verdictLevel"></div>
+          <p id="verdictExplain"></p>
+          <ul class="recs" id="verdictRecs"></ul>
+        </div>
+        <div class="pair">
+          <div class="stat"><div class="n" id="rStress">–</div><div class="k">Kết quả khảo sát stress</div></div>
+          <div class="stat"><div class="n" id="rRep">–</div><div class="k">Cảm xúc đại diện 30 ngày</div></div>
+        </div>
+        <p id="rStressAnalysis" class="auth-sub" style="margin-top:16px"></p>
       </div>
-      <div class="err" id="surveyErr"></div>
-    </section>
 
-    <!-- RESULT -->
-    <section id="view-result" class="card reveal hidden stage-center">
-      <h2 class="result-h">Kết quả tổng hợp 30 ngày</h2>
-      <div class="verdict" id="verdictCard">
-        <div class="cap">Mức cảnh báo chung</div>
-        <div class="lv" id="verdictLevel"></div>
-        <p id="verdictExplain"></p>
-        <ul class="recs" id="verdictRecs"></ul>
-      </div>
-      <div class="pair">
-        <div class="stat"><div class="n" id="rStress">–</div><div class="k">Kết quả khảo sát stress</div></div>
-        <div class="stat"><div class="n" id="rRep">–</div><div class="k">Cảm xúc đại diện 30 ngày</div></div>
-      </div>
-      <p id="rStressAnalysis" class="auth-sub" style="margin-top:16px"></p>
-      <div class="chart-box"><canvas id="resultTrend" height="150"></canvas></div>
-      <div class="chart-box"><canvas id="resultBreakdown" height="150"></canvas></div>
+      <!-- analysis (always shown in the finale) -->
+      <div class="card reveal">
+        <div class="sec-h">Phân tích 30 ngày <small>Cảm xúc &amp; phân bố</small></div>
+        <div class="stats">
+          <div class="stat"><div class="n" id="finaleAvg">–</div><div class="k">Cảm xúc trung bình</div></div>
+          <div class="stat"><div class="n" id="finaleDays">0</div><div class="k">Số ngày đã ghi</div></div>
+        </div>
+        <div class="chart-box"><canvas id="resultTrend" height="150"></canvas></div>
+        <div class="chart-box"><canvas id="resultBreakdown" height="150"></canvas></div>
 
-      <div class="sec-h" style="margin-top:24px">Bảng luật kết hợp</div>
-      <table class="rule-table">
-        <thead>
-          <tr><th>KS \ Ảnh</th><th>😊</th><th>😐</th><th>😟</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th>Normal</th>
-            <td class="lv1" data-key="Normal|Happy">I</td>
-            <td class="lv1" data-key="Normal|Neutral">I</td>
-            <td class="lv2" data-key="Normal|Sad">II</td>
-          </tr>
-          <tr>
-            <th>Stress 1</th>
-            <td class="lv3" data-key="Stress level 1|Happy">III</td>
-            <td class="lv3" data-key="Stress level 1|Neutral">III</td>
-            <td class="lv4" data-key="Stress level 1|Sad">IV</td>
-          </tr>
-          <tr>
-            <th>Stress 2</th>
-            <td class="lv3" data-key="Stress level 2|Happy">III</td>
-            <td class="lv3" data-key="Stress level 2|Neutral">III</td>
-            <td class="lv4" data-key="Stress level 2|Sad">IV</td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="rule-cap">Ô viền sáng là kết quả của bạn · I Ổn định · II Chú ý · III Có stress · IV Đáng lo ngại</p>
+        <div id="ruleBlock" class="hidden">
+          <div class="sec-h" style="margin-top:24px">Bảng luật kết hợp</div>
+          <table class="rule-table">
+            <thead>
+              <tr><th>KS \ Ảnh</th><th>😊</th><th>😐</th><th>😟</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Normal</th>
+                <td class="lv1" data-key="Normal|Happy">I</td>
+                <td class="lv1" data-key="Normal|Neutral">I</td>
+                <td class="lv2" data-key="Normal|Sad">II</td>
+              </tr>
+              <tr>
+                <th>Stress 1</th>
+                <td class="lv3" data-key="Stress level 1|Happy">III</td>
+                <td class="lv3" data-key="Stress level 1|Neutral">III</td>
+                <td class="lv4" data-key="Stress level 1|Sad">IV</td>
+              </tr>
+              <tr>
+                <th>Stress 2</th>
+                <td class="lv3" data-key="Stress level 2|Happy">III</td>
+                <td class="lv3" data-key="Stress level 2|Neutral">III</td>
+                <td class="lv4" data-key="Stress level 2|Sad">IV</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="rule-cap">Ô viền sáng là kết quả của bạn · I Ổn định · II Chú ý · III Có stress · IV Đáng lo ngại</p>
+        </div>
+      </div>
+
+      <!-- survey overlay (shown when the 30 days are complete) -->
+      <div id="surveyOverlay" class="overlay hidden">
+        <div class="overlay-card">
+          <h2 class="auth-h">Khảo sát cuối hành trình</h2>
+          <p class="auth-sub">Đã đủ 30 ngày — hoàn thành 20 câu để nhận kết quả tổng hợp.</p>
+          <div class="q-top"><span id="qCounter">Câu 1/20</span><span id="qPercent">5%</span></div>
+          <div class="bar"><span id="qBar"></span></div>
+          <div class="q-text" id="qText"></div>
+          <input id="qRange" class="range" type="range" />
+          <div class="range-val" id="qVal">0</div>
+          <div class="nav">
+            <button class="btn ghost" id="qPrev" disabled>Câu trước</button>
+            <button class="btn" id="qNext">Câu tiếp theo</button>
+          </div>
+          <div class="err" id="surveyErr"></div>
+        </div>
+      </div>
     </section>
   </main>
 
