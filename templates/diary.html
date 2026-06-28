@@ -186,23 +186,38 @@
     .rule-table td.active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
     .rule-cap { font-size: 12px; color: var(--faint); margin-top: 10px; }
 
-    /* finale: two animated phones (emotion-status + main survey→verdict) */
-    .finale { display: flex; flex-direction: column; align-items: center; gap: 16px; }
-    .finale-phone { width: 100%; max-width: 440px; }
-    .finale.mode-survey #analysisPhone { display: none; } /* mobile: just the main phone */
+    /* ===== persistent two-phone stage (app simulator) ===== */
+    .stage-head { text-align: center; margin: 2px auto 24px; max-width: 620px; transition: opacity .6s ease, transform .6s var(--ease); }
+    .stage-head .greet { color: var(--gold); font-weight: 600; font-size: 13px; margin-bottom: 8px; }
+    .stage-head h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(2rem, 1.5rem + 2.2vw, 3rem); line-height: 1.02; letter-spacing: -.5px; margin: 0; }
+    .stage-head h1 em { font-style: italic; color: var(--gold); }
+    .stage-head .today-pill, .stage-head .countdown { margin-top: 12px; }
+    .stage-head.gone { opacity: 0; transform: translateY(-14px); pointer-events: none; height: 0; margin: 0; overflow: hidden; }
+
+    .stage { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    .stage-phone { width: 100%; max-width: 440px; }
+    #leftPhone { z-index: 1; }
+    #mainPhone { z-index: 2; }
+    /* camera centered inside the main phone during check-in */
+    #camPane { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+    .stage.mode-survey #leftPhone { display: none; } /* mobile: hide analysis during survey */
+
     @media (min-width: 900px) {
-      .finale { flex-direction: row; justify-content: center; align-items: flex-start; gap: 30px; }
-      .finale-phone { width: 340px; max-width: none; transition: transform 1.1s var(--ease), opacity .9s var(--ease), margin-right 1.1s var(--ease); }
-      /* survey mode: only the main phone is visible & centered (analysis tucked behind, out of flow) */
-      .finale.mode-survey #analysisPhone { display: block; opacity: 0; transform: translateX(64%) scale(.82); pointer-events: none; margin-right: -370px; }
-      /* result mode: analysis pops out to its left slot; the main phone slides right */
-      .finale.mode-result #analysisPhone { opacity: 1; transform: none; margin-right: 0; }
+      .stage { flex-direction: row; justify-content: center; align-items: flex-start; gap: 30px; position: relative; }
+      .stage-phone { width: 340px; max-width: none; transition: transform 1s var(--ease), opacity .85s var(--ease), margin-right 1s var(--ease); }
+      /* check-in & result: both phones visible (analysis left, main center-right) */
+      .stage.mode-checkin #leftPhone, .stage.mode-result #leftPhone { display: block; opacity: 1; transform: none; margin-right: 0; }
+      /* survey: analysis fades & drifts left, ducking behind the main (out of flow) */
+      .stage.mode-survey #leftPhone { display: block; opacity: 0; transform: translateX(-46px) scale(.84); pointer-events: none; margin-right: -370px; }
     }
-    /* content morph (camera→survey, survey→verdict) + phone shake */
+    /* analysis phone pops from the middle out to the left when the result appears */
+    @keyframes popFromMiddle { 0% { opacity: 0; transform: translateX(210px) scale(.9); } 100% { opacity: 1; transform: none; } }
+    .pop-left { animation: popFromMiddle 1s var(--ease); }
+    /* content morph (camera→survey, survey→verdict) + main-phone shake */
     @keyframes paneIn { from { opacity: 0; transform: scale(.98) translateY(8px); } to { opacity: 1; transform: none; } }
     .morph-in { animation: paneIn .8s var(--ease); }
     @keyframes shakeMorph {
-      0% { transform: translateY(12px) scale(.95); opacity: .2; }
+      0% { transform: translateY(12px) scale(.95); opacity: .25; }
       30% { opacity: 1; transform: translateX(-5px); }
       45% { transform: translateX(5px); }
       60% { transform: translateX(-3px); }
@@ -210,14 +225,9 @@
       100% { transform: none; opacity: 1; }
     }
     .shake { animation: shakeMorph 1.2s var(--ease); }
-    /* check-in leaving: headline slides away to the left, the screen fades */
-    #view-checkin { transition: opacity .75s ease; }
-    .intro { transition: transform .75s var(--ease), opacity .75s ease; }
-    #view-checkin.leaving { opacity: 0; }
-    #view-checkin.leaving .intro { transform: translateX(-72px); opacity: 0; }
     @media (prefers-reduced-motion: reduce) {
-      .finale-phone, .intro, #view-checkin { transition: none; }
-      .morph-in, .shake { animation: none; }
+      .stage-phone, .stage-head { transition: none; }
+      .morph-in, .shake, .pop-left { animation: none; }
     }
 
     .reveal { opacity: 0; transform: translateY(14px); animation: rise .6s var(--ease) forwards; }
@@ -271,83 +281,18 @@
       </div>
     </section>
 
-    <!-- CHECK-IN (laptop: headline | camera | graph) -->
-    <section id="view-checkin" class="grid3 hidden">
-      <aside class="intro reveal">
-        <div class="greet" id="checkinHello">Chào bạn</div>
-        <h1>Hành trình<br /><em>30 ngày</em><br />của bạn</h1>
-        <p class="lede">Mỗi tối một tấm ảnh khuôn mặt. Sau 30 ngày, làm khảo sát để nhận kết quả tổng hợp. Ảnh chỉ được phân tích tức thời và không lưu lại.</p>
-        <div id="todayPill" class="today-pill hidden"></div>
-        <div class="countdown" id="countdown"></div>
-      </aside>
+    <!-- headline header (above the persistent stage) -->
+    <div id="stageHead" class="stage-head hidden">
+      <div class="greet" id="checkinHello">Chào bạn</div>
+      <h1>Hành trình <em>30 ngày</em> của bạn</h1>
+      <div id="todayPill" class="today-pill hidden"></div>
+      <div class="countdown" id="countdown"></div>
+    </div>
 
-      <div class="phone cam-phone reveal" style="animation-delay:.06s">
-        <div class="island"></div>
-        <div class="statusbar">
-          <span>9:41</span>
-          <span class="sb">
-            <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" width="3" height="12" rx="1" opacity=".4"/></svg>
-            <svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 4.5a9 9 0 0 1 13 0"/><path d="M4.5 7a5.5 5.5 0 0 1 8 0"/><path d="M8.5 9.5h.01"/></svg>
-            <svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x="1" y="1" width="20" height="10" rx="3" stroke="currentColor" opacity=".5"/><rect x="3" y="3" width="16" height="6" rx="1.5" fill="currentColor"/><rect x="23" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg>
-          </span>
-        </div>
-        <div class="screen">
-        <div class="cam">
-          <video id="video" autoplay playsinline muted></video>
-          <canvas id="shot" class="hidden"></canvas>
-          <div id="flash"></div>
-          <div class="badge">Hôm nay</div>
-          <div id="camHint" class="cam-hint hidden">
-            <span><b>Cần quyền camera</b>Cho phép camera để chụp, hoặc tải ảnh từ thư viện bằng nút bên trái.</span>
-          </div>
-        </div>
-
-        <div class="controls" id="camControls">
-          <button id="galleryBtn" class="ctl" aria-label="Tải ảnh từ thư viện" title="Thư viện">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/></svg>
-          </button>
-          <button id="shutterBtn" class="shutter" aria-label="Chụp ảnh"></button>
-          <button id="flipBtn" class="ctl" aria-label="Đổi camera trước/sau" title="Đổi camera">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h13l-2.5-2.5M3 7l2.5 2.5"/><path d="M21 17H8l2.5 2.5M21 17l-2.5-2.5"/></svg>
-          </button>
-          <input id="photo" type="file" accept="image/*" hidden />
-        </div>
-
-        <div class="confirm hidden" id="confirmBar">
-          <button class="btn ghost" id="retakeBtn">Chụp lại</button>
-          <button class="btn" id="sendBtn">Ghi nhật ký hôm nay</button>
-        </div>
-
-        <div class="err" id="checkinErr"></div>
-        </div>
-      </div>
-
-      <div class="phone reveal" style="animation-delay:.12s">
-        <div class="island"></div>
-        <div class="statusbar">
-          <span>9:41</span>
-          <span class="sb">
-            <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" width="3" height="12" rx="1" opacity=".4"/></svg>
-            <svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 4.5a9 9 0 0 1 13 0"/><path d="M4.5 7a5.5 5.5 0 0 1 8 0"/><path d="M8.5 9.5h.01"/></svg>
-            <svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x="1" y="1" width="20" height="10" rx="3" stroke="currentColor" opacity=".5"/><rect x="3" y="3" width="16" height="6" rx="1.5" fill="currentColor"/><rect x="23" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg>
-          </span>
-        </div>
-        <div class="screen">
-        <div class="sec-h">Lịch sử 30 ngày <small>Trung bình &amp; phân bố</small></div>
-        <div class="stats">
-          <div class="stat"><div class="n" id="statAvg">–</div><div class="k">Cảm xúc trung bình</div></div>
-          <div class="stat"><div class="n" id="statDays">0</div><div class="k">Số ngày đã ghi</div></div>
-        </div>
-        <div class="chart-box"><canvas id="trendChart" height="150"></canvas></div>
-        <div class="chart-box"><canvas id="breakdownChart" height="150"></canvas></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- FINALE: two animated iPhones — emotion-status phone + main (survey→verdict) phone -->
-    <section id="view-finale" class="finale hidden">
-      <!-- emotion-status phone: pops out from the middle to the LEFT after the survey -->
-      <div id="analysisPhone" class="phone finale-phone">
+    <!-- STAGE: two persistent iPhones — emotion-status (left) + main (camera→survey→verdict) -->
+    <section id="stage" class="stage hidden mode-checkin">
+      <!-- LEFT phone: 30-day emotion status -->
+      <div id="leftPhone" class="phone stage-phone">
         <div class="island"></div>
         <div class="statusbar">
           <span>9:41</span>
@@ -360,16 +305,16 @@
         <div class="screen">
           <div class="sec-h">Cảm xúc 30 ngày <small>Trung bình &amp; phân bố</small></div>
           <div class="stats">
-            <div class="stat"><div class="n" id="finaleAvg">–</div><div class="k">Cảm xúc trung bình</div></div>
-            <div class="stat"><div class="n" id="finaleDays">0</div><div class="k">Số ngày đã ghi</div></div>
+            <div class="stat"><div class="n" id="statAvg">–</div><div class="k">Cảm xúc trung bình</div></div>
+            <div class="stat"><div class="n" id="statDays">0</div><div class="k">Số ngày đã ghi</div></div>
           </div>
-          <div class="chart-box"><canvas id="resultTrend" height="150"></canvas></div>
-          <div class="chart-box"><canvas id="resultBreakdown" height="150"></canvas></div>
+          <div class="chart-box"><canvas id="trendChart" height="150"></canvas></div>
+          <div class="chart-box"><canvas id="breakdownChart" height="150"></canvas></div>
         </div>
       </div>
 
-      <!-- main phone: shakes & morphs camera → survey → concluded stress level -->
-      <div id="mainPhone" class="phone finale-phone">
+      <!-- MAIN phone: shakes & morphs camera → survey → concluded stress level -->
+      <div id="mainPhone" class="phone stage-phone">
         <div class="island"></div>
         <div class="statusbar">
           <span>9:41</span>
@@ -380,8 +325,36 @@
           </span>
         </div>
         <div class="screen">
+          <!-- camera pane (check-in) -->
+          <div id="camPane">
+            <div class="cam">
+              <video id="video" autoplay playsinline muted></video>
+              <canvas id="shot" class="hidden"></canvas>
+              <div id="flash"></div>
+              <div class="badge">Hôm nay</div>
+              <div id="camHint" class="cam-hint hidden">
+                <span><b>Cần quyền camera</b>Cho phép camera để chụp, hoặc tải ảnh từ thư viện bằng nút bên trái.</span>
+              </div>
+            </div>
+            <div class="controls" id="camControls">
+              <button id="galleryBtn" class="ctl" aria-label="Tải ảnh từ thư viện" title="Thư viện">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/></svg>
+              </button>
+              <button id="shutterBtn" class="shutter" aria-label="Chụp ảnh"></button>
+              <button id="flipBtn" class="ctl" aria-label="Đổi camera trước/sau" title="Đổi camera">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h13l-2.5-2.5M3 7l2.5 2.5"/><path d="M21 17H8l2.5 2.5M21 17l-2.5-2.5"/></svg>
+              </button>
+              <input id="photo" type="file" accept="image/*" hidden />
+            </div>
+            <div class="confirm hidden" id="confirmBar">
+              <button class="btn ghost" id="retakeBtn">Chụp lại</button>
+              <button class="btn" id="sendBtn">Ghi nhật ký hôm nay</button>
+            </div>
+            <div class="err" id="checkinErr"></div>
+          </div>
+
           <!-- survey pane -->
-          <div id="surveyPane">
+          <div id="surveyPane" class="hidden">
             <h2 class="auth-h">Khảo sát</h2>
             <p class="auth-sub" style="margin-bottom:14px">Hoàn thành 20 câu để nhận kết quả.</p>
             <div class="q-top"><span id="qCounter">Câu 1/20</span><span id="qPercent">5%</span></div>
@@ -395,6 +368,7 @@
             </div>
             <div class="err" id="surveyErr"></div>
           </div>
+
           <!-- verdict pane (concluded stress level) -->
           <div id="verdictPane" class="hidden">
             <div class="verdict" id="verdictCard">
@@ -444,6 +418,6 @@
   </main>
 
   <script>window.FEATURE_CONFIG = {{ feature_config|tojson if feature_config else '[]' }};</script>
-  <script src="{{ url_for('static', filename='diary.js', v='2') }}"></script>
+  <script src="{{ url_for('static', filename='diary.js', v='3') }}"></script>
 </body>
 </html>
