@@ -102,9 +102,10 @@
       /* side buttons */
       .phone::before { content: ""; position: absolute; left: -4px; top: 120px; width: 4px; height: 92px; background: #1b1b1f; border-radius: 3px 0 0 3px; }
       .phone::after { content: ""; position: absolute; right: -4px; top: 150px; width: 4px; height: 70px; background: #1b1b1f; border-radius: 0 3px 3px 0; }
-      .phone .screen { position: relative; border-radius: 40px; overflow: hidden; background: var(--bg-2); padding: 56px 18px 24px; min-height: 700px; }
-      /* real iPhone proportions for the camera; viewfinder centered like a camera app */
-      .cam-phone .screen { aspect-ratio: 9 / 19.5; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding-left: 12px; padding-right: 12px; }
+      /* both phones share identical real-iPhone proportions */
+      .phone .screen { position: relative; border-radius: 40px; overflow-y: auto; background: var(--bg-2); padding: 56px 18px 24px; aspect-ratio: 9 / 19.5; min-height: 0; }
+      /* camera: viewfinder centered like a camera app */
+      .cam-phone .screen { overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding-left: 12px; padding-right: 12px; }
       .cam-phone .cam, .cam-phone .controls, .cam-phone .confirm { flex: 0 0 auto; }
       .phone .island { display: block; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 96px; height: 28px; background: #000; border-radius: 999px; z-index: 6; box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
       .phone .statusbar { display: flex; align-items: center; justify-content: space-between; position: absolute; top: 14px; left: 0; right: 0; padding: 0 26px; font-size: 13px; font-weight: 700; color: var(--ink); z-index: 5; }
