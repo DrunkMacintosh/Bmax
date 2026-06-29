@@ -118,6 +118,21 @@
   #counter .big{font-family:var(--font-display);font-weight:600;font-size:150px;line-height:.9;color:var(--ink);text-shadow:0 10px 50px rgba(0,0,0,.6);}
   #counter .lab{font-size:13px;letter-spacing:.34em;text-transform:uppercase;color:var(--gold);margin-top:10px;}
 
+  /* climax layers */
+  #veil{z-index:32;background:radial-gradient(120% 90% at 50% 42%, rgba(0,0,0,.55), rgba(0,0,0,.9));}
+  #analyze{z-index:34;display:grid;place-items:center;}
+  .ana-wrap{display:flex;flex-direction:column;align-items:center;gap:24px;}
+  .ana-ring{width:92px;height:92px;border-radius:50%;border:3px solid rgba(245,181,63,.22);border-top-color:var(--gold);animation:spin 1s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .ana-txt{font-family:var(--font-display);font-size:27px;color:var(--muted);letter-spacing:.05em;}
+  #fx{z-index:46;}
+  #reveal{z-index:48;display:grid;place-items:center;}
+  .rv-flood{position:absolute;inset:0;background:radial-gradient(60% 50% at 50% 46%, rgba(245,181,63,.40), transparent 70%);}
+  .rv-center{position:relative;text-align:center;transform-origin:center center;}
+  .rv-cap{font-size:14px;letter-spacing:.34em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;}
+  .rv-level{font-family:var(--font-display);font-weight:600;font-size:158px;line-height:.86;color:#fff;text-shadow:0 16px 70px rgba(245,181,63,.45),0 6px 30px rgba(0,0,0,.5);}
+  .rv-sub{font-family:var(--font-display);font-style:italic;font-weight:500;font-size:31px;margin-top:16px;color:var(--ink);}
+
   /* captions (lower third) */
   #cap{position:absolute;left:0;right:0;bottom:64px;z-index:50;text-align:center;}
   #cap .t{display:inline-block;font-family:var(--font-display);font-weight:500;font-size:34px;letter-spacing:-.2px;
@@ -240,6 +255,21 @@
       <!-- day counter overlay -->
       <div id="counter" class="layer" style="opacity:0"><div class="big" id="cnum">1</div><div class="lab">Ngày</div></div>
 
+      <!-- climax: veil + analyzing + shockwave canvas + level hero -->
+      <div id="veil" class="layer" style="opacity:0"></div>
+      <div id="analyze" class="layer" style="opacity:0">
+        <div class="ana-wrap"><div class="ana-ring"></div><div class="ana-txt">Đang phân tích…</div></div>
+      </div>
+      <canvas id="fx" class="layer" width="1280" height="720" style="opacity:0"></canvas>
+      <div id="reveal" class="layer" style="opacity:0">
+        <div class="rv-flood" id="rvFlood"></div>
+        <div class="rv-center">
+          <div class="rv-cap">Mức cảnh báo chung</div>
+          <div class="rv-level" id="rvLevel">MỨC III</div>
+          <div class="rv-sub" id="rvSub">Có stress · cần điều chỉnh</div>
+        </div>
+      </div>
+
       <!-- cold open -->
       <div id="open" class="layer">
         <div class="logo-lockup">
@@ -284,7 +314,9 @@
    Every visual is a pure function of elapsed ms so the reel can be
    played live OR seeked frame-exact (?t=SECONDS) for capture.
    ============================================================ */
-const DUR = 25500;
+const DUR = 27000;
+const IMPACT = 19600;            // the beat-drop / shockwave instant (ms)
+const LV_HEX = '#f5b53f';        // Mức III -> orange/gold theme
 const $ = (s)=>document.querySelector(s);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -353,6 +385,41 @@ function drawDonut(p){ // p sweep 0..1
   }
 }
 
+/* ---- shockwave + particle burst (deterministic from t) ---- */
+const fx=$('#fx'), fctx=fx.getContext('2d');
+const NP=92, FXC=[640,300];           // particle count + burst center (stage px)
+const hash=(i,s)=>{ const x=Math.sin(i*12.9898+s*78.233)*43758.5453; return x-Math.floor(x); };
+function hexA(hex,a){ const n=parseInt(hex.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
+function drawFx(t){
+  const local=(t-IMPACT)/1000;       // seconds since impact
+  if(local<-0.05||local>1.5){ fctx.clearRect(0,0,fx.width,fx.height); return; }
+  fctx.clearRect(0,0,fx.width,fx.height);
+  const [cx,cy]=FXC;
+  // shockwave rings
+  for(let r=0;r<2;r++){
+    const lt=clamp(local-r*0.08,0,1);
+    if(lt<=0||lt>=0.75) continue;
+    const rad=easeOut(lt/0.75)*720;
+    fctx.beginPath(); fctx.arc(cx,cy,rad,0,7);
+    fctx.lineWidth=(1-lt/0.75)*16; fctx.strokeStyle=hexA(LV_HEX,(1-lt/0.75)*0.5); fctx.stroke();
+  }
+  // particles
+  for(let i=0;i<NP;i++){
+    const lt=clamp(local,0,1.4); if(lt<=0) continue;
+    const ang=hash(i,1)*Math.PI*2;
+    const spd=300+hash(i,2)*640;
+    const x=cx+Math.cos(ang)*spd*lt;
+    const y=cy+Math.sin(ang)*spd*lt+220*lt*lt;     // light gravity
+    const life=1-lt/1.4; if(life<=0) continue;
+    const sz=(1.6+hash(i,3)*4)*life;
+    const white=hash(i,4)>0.7;
+    fctx.beginPath(); fctx.arc(x,y,sz,0,7);
+    fctx.fillStyle = white?`rgba(255,250,240,${life})`:hexA(LV_HEX,life);
+    fctx.shadowColor=hexA(LV_HEX,life*0.8); fctx.shadowBlur=10; fctx.fill();
+  }
+  fctx.shadowBlur=0;
+}
+
 /* ---- helper: set opacity/transform ---- */
 const op=(el,v)=>{el.style.opacity=v;};
 const tf=(el,v)=>{el.style.transform=v;};
@@ -384,13 +451,16 @@ function render(t){
   /* --- stage + phones appear (2800+) --- */
   const stageOp=win(t,2800,3500);
   op($('#scene'),stageOp);
-  // camera moves: gentle push toward left during data climb; punch toward right at verdict
+  // camera moves: push toward left during data climb; re-focus right at the settle
   const climb=win(t,7000,15000), pushL=easeInOut(climb);
-  const verdictPush=win(t,19000,20200);
-  const sc=lerp(1,1.07,pushL)* (1+0.03*easeOut(verdictPush));
-  const tx=lerp(0,70,pushL) - lerp(0,90,easeOut(verdictPush)); // px in stage space
+  const settlePush=easeOut(win(t,21800,22900));
+  const sc=lerp(1,1.07,pushL)*(1+0.04*settlePush);
+  const tx=lerp(0,70,pushL)-lerp(0,90,settlePush); // px in stage space
+  // screen shake on the impact
+  const shk=win(t,IMPACT,IMPACT+520);
+  const shakeAmt=(shk>0&&shk<1)?Math.sin(shk*Math.PI*7)*(1-shk)*16:0;
   const lift=lerp(64,0,easeOut(win(t,2800,3700)));
-  tf($('#stageInner'),`translate(${tx}px,0) scale(${sc})`);
+  tf($('#stageInner'),`translate(${tx+shakeAmt}px,${shakeAmt*0.5}px) scale(${sc})`);
   tf($('#scene'),`translateY(${lift}px)`);
 
   /* --- left phone charts + stats --- */
@@ -414,17 +484,15 @@ function render(t){
   // camera pane visible until survey
   op($('#camPane'), 1-win(t,15300,15700));
 
-  /* --- right phone shake at morphs --- */
-  let shake='';
-  const sh1=win(t,15300,15750), sh2=win(t,18950,19450);
-  const sAmt = (sh1>0&&sh1<1? Math.sin(sh1*Math.PI*4)*(1-sh1)*8 : 0)
-             + (sh2>0&&sh2<1? Math.sin(sh2*Math.PI*5)*(1-sh2)*10 : 0);
+  /* --- right phone shake at survey morph --- */
+  const sh1=win(t,15300,15750);
+  const sAmt = (sh1>0&&sh1<1? Math.sin(sh1*Math.PI*4)*(1-sh1)*8 : 0);
   tf($('#rightPhone'),`translateX(${sAmt}px) rotate(${sAmt*0.12}deg)`);
 
-  /* --- survey (15700-19000) --- */
-  const surOp=win(t,15600,16000)*(1-win(t,18900,19300));
+  /* --- survey rush (15.6-18.5) --- */
+  const surOp=win(t,15600,16000)*(1-win(t,18500,18900));
   op($('#surveyPane'),surOp);
-  const sp=win(t,16000,18700); // survey rush progress
+  const sp=win(t,16000,18500); // survey rush progress
   const pct=Math.round(lerp(5,100,easeInOut(sp)));
   $('#qBar').style.width=pct+'%';
   $('#qPct').textContent=pct+'%';
@@ -435,30 +503,45 @@ function render(t){
   $('#qKnob').style.left=knob+'%';
   $('#qVal').textContent=Math.round(lerp(0,5,knob/100));
 
-  /* --- verdict (19000+) --- */
-  const verOp=win(t,19200,19700);
-  op($('#verdictPane'), verOp*(1-win(t,23900,24400)) );
-  // active cell glow pulse
+  /* --- climax: veil / analyze / impact / erupt / settle --- */
+  const veilOp=Math.min(win(t,18500,19200), 1-win(t,21900,22900))*0.84;
+  op($('#veil'),veilOp);
+  op($('#analyze'), win(t,18600,18900)*(1-win(t,19450,19650)) );  // "Đang phân tích…"
+  drawFx(t);                                                       // shockwave + particles
+  op($('#fx'), (t>=IMPACT-60 && t<=IMPACT+1500)?1:0 );
+  // level hero: erupt with overshoot, hold, then shrink/settle toward the card
+  const heroOut=win(t,21700,22600);
+  op($('#reveal'), win(t,IMPACT,IMPACT+260)*(1-heroOut) );
+  const pop=win(t,IMPACT,IMPACT+520);
+  const overshoot = pop<1 ? 1.12*easeOut(pop) : 1.12-0.12*easeOut(win(t,IMPACT+520,IMPACT+900));
+  const settleScale = 1-0.55*easeInOut(heroOut);
+  tf($('.rv-center'),`scale(${Math.max(0.01,overshoot*settleScale)}) translateY(${-60*heroOut}px)`);
+  op($('#rvFlood'), (1-heroOut)*easeOut(win(t,IMPACT,IMPACT+400)) );
+
+  /* --- verdict card settles in (21.9+) --- */
+  const verOp=win(t,21900,22600)*(1-win(t,25800,26200));
+  op($('#verdictPane'), verOp );
   const glow=0.5+0.5*Math.sin(t/180);
   $('#activeCell').style.boxShadow=`0 0 0 2px var(--bg),0 0 0 ${3+glow*3}px rgba(245,181,63,${.5+glow*.5})`;
 
-  /* --- impact flash on the beat-drop --- */
-  op($('#flash'), Math.max(0,(1-win(t,19000,19350))-(1-win(t,18900,19000))) *0.9 );
+  /* --- white flash on the beat-drop --- */
+  op($('#flash'), Math.max(0,(1-win(t,IMPACT,IMPACT+300))-(1-win(t,IMPACT-90,IMPACT))) *0.92 );
 
   /* --- captions --- */
   let capText='', capOp=0;
   const seg=(s,e,txt)=>{ const o=win(t,s,s+350)*(1-win(t,e-350,e)); if(o>capOp){capOp=o;capText=txt;} };
   seg(3700,7000,'Mỗi ngày một <em>khoảnh khắc</em>');
-  seg(7300,15000,'30 ngày cảm xúc, <em>được ghi lại</em>');
-  seg(15800,19000,'Khảo sát <em>mở khóa</em>');
-  seg(19400,23900,'<em>Kết quả</em> tổng hợp');
+  seg(7300,14800,'30 ngày cảm xúc, <em>được ghi lại</em>');
+  seg(15800,18400,'Khảo sát <em>mở khóa</em>');
+  seg(19900,21700,'<em>Mức độ stress</em> của bạn');
+  seg(22600,25700,'<em>Kết quả</em> tổng hợp');
   setCap(capText); op($('#cap'),capOp);
 
   /* --- phones fade for lockup; lockup in --- */
-  const endFade=win(t,23900,24500);
+  const endFade=win(t,25800,26400);
   op($('#scene'), Math.min(op2($('#scene')), 1-endFade) );
   op($('#counter'), Math.min(parseFloat($('#counter').style.opacity||0),1-endFade));
-  op($('#lockup'), win(t,24300,24900)*(1-win(t,25300,25500)) );
+  op($('#lockup'), win(t,26000,26500)*(1-win(t,26900,27000)) );
 }
 function op2(el){ return parseFloat(el.style.opacity||1); }
 
@@ -504,22 +587,25 @@ function startScore(){
     const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t0+start); g.gain.exponentialRampToValueAtTime(gain,t0+start+dur*0.6); g.gain.exponentialRampToValueAtTime(0.0001,t0+start+dur);
     s.connect(f).connect(g).connect(master); s.start(t0+start); s.stop(t0+start+dur); };
   // pad through the whole piece
-  note(110,0,25,'sawtooth',0.05); note(164.81,0,25,'sawtooth',0.04);
-  // kicks from 3s to 19s (four on the floor), then sparse
-  for(let s=3; s<19; s+=beat) kick(s);
-  for(let s=19.5; s<24; s+=beat*2) kick(s);
+  note(110,0,27,'sawtooth',0.05); note(164.81,0,27,'sawtooth',0.04);
+  // kicks 3s..18.5s (four on the floor)
+  for(let s=3; s<18.5; s+=beat) kick(s);
+  // suspense heartbeat through the "analyzing" beat
+  kick(18.75); kick(19.2);
+  // sparse kicks after the drop
+  for(let s=20.1; s<25; s+=beat*2) kick(s);
   // bass pulse 3-15
   const bass=[55,55,73.42,65.41];
   for(let i=0,s=3;s<15;s+=beat,i++) note(bass[i%4],s,beat*0.9,'square',0.10);
   // rising arpeggio 7-15
   const arp=[220,277.18,329.63,440,329.63,277.18];
   for(let i=0,s=7;s<15;s+=beat/2,i++) note(arp[i%arp.length],s,beat/2*0.8,'triangle',0.07);
-  // riser into the verdict 16.5-19
-  noise(16.5,2.5,0.18,true);
-  // impact at 19 (verdict beat-drop)
-  kick(19); note(55,19,1.2,'sawtooth',0.22,27.5); noise(19,0.5,0.25,false);
-  // outro chord 19.2
-  note(146.83,19.2,5,'sawtooth',0.06); note(220,19.2,5,'sawtooth',0.05); note(293.66,19.2,5,'triangle',0.04);
+  // riser building into the impact (lands at 19.6)
+  noise(17.6,2.0,0.20,true);
+  // IMPACT at 19.6 (beat-drop + level eruption)
+  kick(19.6); note(55,19.6,1.4,'sawtooth',0.24,27.5); noise(19.6,0.55,0.26,false);
+  // outro chord
+  note(146.83,19.8,6,'sawtooth',0.06); note(220,19.8,6,'sawtooth',0.05); note(293.66,19.8,6,'triangle',0.04);
 }
 
 /* --- start gesture --- */
