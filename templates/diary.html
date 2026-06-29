@@ -188,11 +188,12 @@
 
     /* ===== persistent two-phone stage (app simulator) ===== */
     /* layout: phones on the left, title on the right (desktop); stacked on mobile */
+    /* title leads in the DOM order so it sits left (desktop) / on top (mobile) */
     .stage-wrap { display: flex; flex-direction: column; align-items: center; gap: 24px; }
     #stageHead { order: -1; }
     @media (min-width: 900px) {
       .stage-wrap { flex-direction: row; align-items: center; justify-content: center; gap: 52px; }
-      #stageHead { order: 0; text-align: left; margin: 0; flex: 0 0 auto; max-width: 360px; }
+      #stageHead { text-align: left; margin: 0; flex: 0 0 auto; max-width: 360px; }
       #stageHead h1 { font-size: clamp(2.4rem, 1.8rem + 2.4vw, 3.6rem); }
     }
     .stage-head { text-align: center; margin: 2px auto 24px; max-width: 620px; transition: opacity .6s ease, transform .6s var(--ease); }
