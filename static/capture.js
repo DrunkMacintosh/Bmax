@@ -94,6 +94,11 @@
       } else if (state === 'verdict') {
         window.setStageMode && window.setStageMode('result');
         window.goToResult(resultPayload, false);
+      } else if (state === 'reveal') {
+        // exercise the epic reveal overlay with fake data (no backend needed)
+        window.setStageMode && window.setStageMode('survey');
+        window.goToCheckin({ user_key: 'minh', summary: fullSummary, days_until_survey: 0 });
+        window.revealAndShowResult(Promise.resolve(resultPayload));
       }
     } catch (e) {
       document.title = 'CAP_ERROR: ' + e.message;

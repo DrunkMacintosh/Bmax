@@ -238,6 +238,107 @@ $('photo').addEventListener('change', (e) => { const f = e.target.files[0]; if (
 $('retakeBtn').addEventListener('click', resetCapture);
 $('sendBtn').addEventListener('click', sendCheckin);
 
+/* ---------- epic stress-level reveal ----------
+   Self-contained presentation unit. Entry: revealAndShowResult(result).
+   Turns the async /api/survey latency into a suspense beat, then fires a
+   shockwave + particle burst and erupts the stress level full-screen before
+   docking into the existing verdict pane. Never alters verdict data. */
+const RF_COLORS = { emerald: '#6fe0b0', green: '#6fe0b0', yellow: '#f5c451', orange: '#f5b53f', red: '#fb7a8e', gray: '#a89a83' };
+const rfReduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rfEaseOut = (t) => 1 - Math.pow(1 - t, 3);
+function rfHexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; }
+let rfRaf = null;
+
+function rfStartAnalyzing() {
+  const fx = $('revealFx');
+  fx.classList.remove('hidden');
+  $('rfHero').style.opacity = '0';
+  $('rfHero').style.transform = 'scale(.2)';
+  $('rfFlood').style.opacity = '0';
+  requestAnimationFrame(() => { fx.classList.add('on'); $('rfAnalyze').style.opacity = '1'; });
+}
+function rfHide() {
+  const fx = $('revealFx');
+  fx.classList.remove('on');
+  if (rfRaf) cancelAnimationFrame(rfRaf);
+  $('rfAnalyze').style.opacity = '0';
+  $('rfHero').style.opacity = '0';
+  setTimeout(() => fx.classList.add('hidden'), 440);
+}
+function rfBurst(color) {
+  const cv = $('revealCanvas'), ctx = cv.getContext('2d');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cx = innerWidth / 2, cy = innerHeight * 0.46, parts = [];
+  for (let i = 0; i < 80; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 200 + Math.random() * 540;
+    parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, sz: 1.5 + Math.random() * 4, life: 1, white: Math.random() > 0.7 });
+  }
+  const t0 = performance.now();
+  let last = t0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const el = (now - t0) / 1000;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    const rl = Math.min(1, el / 0.6);
+    if (rl < 1) {
+      ctx.beginPath(); ctx.arc(cx, cy, rfEaseOut(rl) * Math.max(innerWidth, innerHeight) * 0.6, 0, 7);
+      ctx.lineWidth = (1 - rl) * 16; ctx.strokeStyle = rfHexA(color, (1 - rl) * 0.5); ctx.stroke();
+    }
+    for (const p of parts) {
+      p.vy += 380 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt / 1.3;
+      if (p.life <= 0) continue;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.sz * Math.max(0, p.life), 0, 7);
+      ctx.fillStyle = p.white ? `rgba(255,250,240,${p.life})` : rfHexA(color, p.life); ctx.fill();
+    }
+    if (el < 1.5) rfRaf = requestAnimationFrame(frame); else ctx.clearRect(0, 0, innerWidth, innerHeight);
+  }
+  rfRaf = requestAnimationFrame(frame);
+}
+
+// Show analyzing immediately, await the result, then erupt and dock into the card.
+async function revealAndShowResult(resultPromise) {
+  rfStartAnalyzing();
+  const minSuspense = new Promise((r) => setTimeout(r, 700)); // guarantee the beat even if API is instant
+  let result;
+  try { result = await resultPromise; await minSuspense; }
+  catch (e) { rfHide(); throw e; }
+
+  const c = result.combined || {};
+  const color = RF_COLORS[c.color] || '#f5b53f';
+  const fx = $('revealFx');
+  fx.style.setProperty('--rf', rfHexA(color, 0.42));
+  $('rfLevel').textContent = (c.level || '—').split('–')[0].trim().toUpperCase();
+  $('rfLevel').style.color = color;
+  $('rfSub').textContent = c.meaning || '';
+  $('rfAnalyze').style.opacity = '0';
+  const hero = $('rfHero');
+
+  if (rfReduce) {
+    hero.style.transform = 'scale(1)'; hero.style.transition = 'opacity .3s';
+    requestAnimationFrame(() => { hero.style.opacity = '1'; $('rfFlood').style.opacity = '1'; });
+    setTimeout(() => goToResult(result, true), 520);
+    setTimeout(rfHide, 1000);
+    return;
+  }
+  rfBurst(color);
+  $('rfFlood').style.opacity = '1';
+  hero.style.opacity = '1';
+  hero.animate(
+    [ { transform: 'scale(.2)', opacity: 0, offset: 0 },
+      { transform: 'scale(1.12)', opacity: 1, offset: .32 },
+      { transform: 'scale(1)', opacity: 1, offset: .52 },
+      { transform: 'scale(1)', opacity: 1, offset: .78 },
+      { transform: 'scale(.45) translateY(-40px)', opacity: 0, offset: 1 } ],
+    { duration: 2300, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
+  $('rfFlood').animate(
+    [ { opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .7 }, { opacity: 0 } ],
+    { duration: 2300, fill: 'forwards' });
+  setTimeout(() => goToResult(result, true), 1500); // assemble the card behind the veil
+  setTimeout(rfHide, 1950);                          // lift the veil to reveal it
+}
+
 /* ---------- survey ---------- */
 let qIndex = 0;
 const answers = {};
@@ -265,10 +366,13 @@ $('qNext').addEventListener('click', async () => {
   const cfg = window.FEATURE_CONFIG;
   if (qIndex < cfg.length - 1) { qIndex++; renderQuestion(); return; }
   $('surveyErr').textContent = '';
+  $('qNext').disabled = true;
   try {
-    const out = await api('/api/survey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...answers }) });
-    goToResult(out.result, true);
+    const req = api('/api/survey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...answers }) })
+      .then((out) => out.result);
+    await revealAndShowResult(req);
   } catch (e) { $('surveyErr').textContent = e.message; }
+  finally { $('qNext').disabled = false; }
 });
 
 /* ---------- boot ---------- */

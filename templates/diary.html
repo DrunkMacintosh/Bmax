@@ -258,6 +258,28 @@
       #flash.fire { animation: none; }
       .btn:hover, .ctl:hover, .shutter:active { transform: none; }
     }
+
+    /* ===== epic stress-level reveal overlay ===== */
+    .reveal-fx { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center;
+      background: rgba(8,6,4,0); transition: background .4s var(--ease); pointer-events: none; }
+    .reveal-fx.on { background: rgba(8,6,4,.88); }
+    .reveal-fx.hidden { display: none; }
+    #revealCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .rf-flood { position: absolute; inset: 0; opacity: 0;
+      background: radial-gradient(55% 45% at 50% 46%, var(--rf, rgba(245,181,63,.42)), transparent 70%); }
+    .rf-analyze { position: relative; display: flex; flex-direction: column; align-items: center; gap: 20px;
+      opacity: 0; transition: opacity .3s var(--ease); }
+    .rf-ring { width: 74px; height: 74px; border-radius: 50%;
+      border: 3px solid rgba(245,181,63,.22); border-top-color: var(--gold); animation: rfspin 1s linear infinite; }
+    @keyframes rfspin { to { transform: rotate(360deg); } }
+    .rf-atxt { font-family: var(--font-display); font-weight: 500; font-size: 1.35rem; color: var(--muted); letter-spacing: .04em; }
+    .rf-hero { position: relative; text-align: center; opacity: 0; transform: scale(.2); }
+    .rf-cap { font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+    .rf-level { font-family: var(--font-display); font-weight: 600; font-size: clamp(3.4rem, 11vw, 8rem);
+      line-height: .86; color: #fff; text-shadow: 0 14px 64px rgba(245,181,63,.45), 0 6px 26px rgba(0,0,0,.5); }
+    .rf-sub { font-family: var(--font-display); font-style: italic; font-weight: 500;
+      font-size: clamp(1.1rem, 3.4vw, 1.9rem); margin-top: 12px; color: var(--ink); }
+    @media (prefers-reduced-motion: reduce) { .rf-ring { animation: none; } }
   </style>
 </head>
 <body>
@@ -447,7 +469,22 @@
     </div>
   </main>
 
+  <!-- epic stress-level reveal overlay -->
+  <div id="revealFx" class="reveal-fx hidden" aria-hidden="true">
+    <canvas id="revealCanvas"></canvas>
+    <div class="rf-flood" id="rfFlood"></div>
+    <div class="rf-analyze" id="rfAnalyze">
+      <div class="rf-ring"></div>
+      <div class="rf-atxt">Đang phân tích…</div>
+    </div>
+    <div class="rf-hero" id="rfHero">
+      <div class="rf-cap">Mức cảnh báo chung</div>
+      <div class="rf-level" id="rfLevel">—</div>
+      <div class="rf-sub" id="rfSub"></div>
+    </div>
+  </div>
+
   <script>window.FEATURE_CONFIG = {{ feature_config|tojson if feature_config else '[]' }};</script>
-  <script src="{{ url_for('static', filename='diary.js', v='5') }}"></script>
+  <script src="{{ url_for('static', filename='diary.js', v='6') }}"></script>
 </body>
 </html>
