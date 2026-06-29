@@ -1,93 +1,171 @@
-# MAXA Render Minimal
+# MAXA — 30-Day Emotion Diary
 
-## Deploy lên Render
+MAXA is a small Flask web app that turns a daily mood check-in into a 30-day
+emotional-wellbeing journey. Each day the user uploads a face photo, an on-device
+model infers an emotion (**Happy / Neutral / Sad**), and only the *result* is
+stored — never the image. After 30 days a stress survey unlocks, and the app
+combines the mood history with the survey into a final 4-level wellbeing readout.
 
-### Cách 1: Deploy từ GitHub
-1. Giải nén project này.
-2. Đẩy toàn bộ file lên GitHub.
-3. Vào Render -> New + -> Web Service.
-4. Chọn repo GitHub.
-5. Render sẽ tự đọc `render.yaml`.
-6. Nhấn Deploy.
+It runs comfortably on a free 512 MB host because the emotion model is shipped as
+an ONNX file and served with `onnxruntime` — no `torch` at runtime.
 
-### Cách 2: Tạo Web Service thủ công
-- Build Command: `pip install -r requirements.txt`
-- Start Command: `gunicorn app:app`
+---
 
-## Chạy local
-- on Mac:
+## ✨ Features
+
+- **Daily emotion check-in** — upload a face photo, get Happy/Neutral/Sad with a confidence score. The photo is processed in memory and discarded; only the label/score is saved.
+- **30-day journey** — a state machine tracks progress from the first entry; the UI charts the mood arc over time (Chart.js).
+- **Stress survey** — a 20-question survey unlocks on day 30 and feeds a stress model.
+- **Combined result** — mood history + survey are merged via a rule engine into a 4-level wellbeing result.
+- **Accounts** — open self-registration (username + password ≥ 8 chars); one diary per account, identity read from a signed session cookie.
+- **Portable storage** — SQLite locally, Postgres (Supabase) in production, same code.
+
+---
+
+## 🚀 Run it locally (easiest path)
+
+You need **Python 3.11** (see `runtime.txt`).
+
+### 1. Get the code
+```bash
+git clone https://github.com/DrunkMacintosh/Bmax.git
+cd Bmax
+```
+
+### 2. Create a virtual environment & install deps
+
+**Windows (PowerShell):**
+```powershell
+python -m venv venv
+venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+**macOS / Linux:**
 ```bash
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-python app.py
 ```
-- on Window:
+
+### 3. Set the two required environment variables
+
+The app **will not start without `SECRET_KEY`** (it fails fast by design), and it
+needs a database. For local use, point `DATABASE_URL` at a throwaway SQLite file.
+
+**Windows (PowerShell):**
+```powershell
+$env:SECRET_KEY = "any-long-random-string-for-local-dev"
+$env:DATABASE_URL = "sqlite:///diary_dev.db"
+```
+
+**macOS / Linux:**
 ```bash
-python -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
+export SECRET_KEY="any-long-random-string-for-local-dev"
+export DATABASE_URL="sqlite:///diary_dev.db"
+```
+
+### 4. Start the server
+```bash
 python app.py
 ```
-## API
-- `GET /health`
-- `POST /predict_stress`
-- `POST /predict_emotion`
-- `POST /predict_combined`
 
-## Nhật ký cảm xúc 30 ngày (Emotion Diary)
+Open **http://localhost:5000** → register an account → start your diary. Done. 🎉
 
-Trang chính (`/`) là nhật ký cảm xúc: mỗi ngày người dùng nhập tên/mã và tải một
-ảnh khuôn mặt; hệ thống suy luận cảm xúc (Happy/Neutral/Sad), **không lưu ảnh**,
-chỉ lưu kết quả. Sau 30 ngày (tính từ lần ghi đầu tiên) khảo sát stress mở khóa và
-sinh kết quả tổng hợp 4 mức (dùng lại luật `combine_rule`).
+> The SQLite tables are created automatically on first boot — no migration step.
 
-### Biến môi trường bắt buộc
-- `DATABASE_URL` — chuỗi kết nối Postgres của Supabase (hỗ trợ cả `postgres://`,
-  được tự chuẩn hóa sang `postgresql://`). Khi chạy thử cục bộ có thể dùng
-  `sqlite:///diary_dev.db`.
-- `SECRET_KEY` — chuỗi ngẫu nhiên dài để ký session cookie đăng nhập. **Bắt buộc**;
-  app sẽ không khởi động nếu thiếu.
-- `COOKIE_SECURE` — đặt `1` ở môi trường production (HTTPS) để cookie chỉ gửi qua
-  HTTPS. Để trống khi test cục bộ qua http.
+---
 
-### Đăng nhập (Auth)
-Đăng nhập bằng tài khoản là **bắt buộc**; mỗi tài khoản sở hữu đúng một nhật ký
-(username chính là `user_key`). Tự đăng ký mở (username + mật khẩu ≥ 8 ký tự).
-Danh tính lấy từ session cookie — các endpoint nhật ký bỏ qua `user_key` do client
-gửi.
-- `POST /api/register` — `{username, password}`, tự đăng nhập sau khi tạo
+## 🔐 Environment variables
+
+| Variable        | Required | Purpose                                                                                          |
+| --------------- | :------: | ------------------------------------------------------------------------------------------------ |
+| `SECRET_KEY`    |   Yes    | Signs the login session cookie. App refuses to start if missing.                                 |
+| `DATABASE_URL`  |   Yes*   | SQLAlchemy connection string. Use `sqlite:///diary_dev.db` locally, Postgres in prod. Legacy `postgres://` is auto-upgraded to `postgresql://`. |
+| `COOKIE_SECURE` |    No    | Set to `1` in production (HTTPS) so cookies are only sent over HTTPS. Leave unset for local http. |
+| `PORT`          |    No    | Port to bind (defaults to `5000`).                                                               |
+
+\* The prediction-only endpoints will still boot without a database, but the diary/auth features need it.
+
+---
+
+## 🌐 API
+
+### Public
+- `GET  /` — the diary UI
+- `GET  /health` — model + label status
+- `POST /predict_stress` — JSON survey → stress level
+- `POST /predict_emotion` — multipart `image` → emotion label
+- `POST /predict_combined` — `{survey_label, image_label}` → combined result
+
+### Auth
+- `POST /api/register` — `{username, password}`, auto-logs in
 - `POST /api/login` — `{username, password}`
 - `POST /api/logout`
-- `GET /api/me` — `{username}` nếu đã đăng nhập, ngược lại 401
+- `GET  /api/me` — current user, or `401`
 
-### API nhật ký (yêu cầu đăng nhập)
-- `GET /api/state` — trạng thái hành trình + tóm tắt 30 ngày
-- `POST /api/checkin` — multipart `image`, ghi nhật ký hôm nay
-- `POST /api/survey` — JSON 20 câu trả lời, mở sau 30 ngày
-- `GET /api/result` — kết quả tổng hợp cuối cùng
+### Diary (login required)
+- `GET  /api/state` — journey status + 30-day summary
+- `POST /api/checkin` — multipart `image`, records today's entry
+- `POST /api/survey` — JSON of 20 answers (unlocks after 30 days)
+- `GET  /api/result` — final combined result
 
-### Kiến trúc
-- `emotion.py` / `stress.py` / `rules.py` — mô hình + luật (tách từ `app.py`)
-- `db.py` / `diary_repository.py` — lưu trữ (SQLAlchemy, SQLite cho test)
-- `diary_logic.py` — chấm điểm cảm xúc + máy trạng thái 30 ngày (thuần, dễ test)
-- `diary_service.py` / `diary_routes.py` — điều phối + API blueprint
-- `templates/diary.html` + `static/diary.js` — giao diện tối giản (Chart.js)
+---
 
-### Mô hình ảnh (ONNX, nhẹ)
-Mô hình cảm xúc EfficientNet-B0 chạy qua **onnxruntime** (`model_weights.onnx`),
-không cần torch lúc chạy — đủ nhẹ cho gói free 512MB. File `.onnx` được tạo một
-lần từ `model_weights.pth` bằng `tools/convert_to_onnx.py` (cần cài torch cục bộ
-để chuyển đổi; torch KHÔNG có trong `requirements.txt`).
+## 🧱 Architecture
 
-### Chạy test
+| Layer | Files | Responsibility |
+| --- | --- | --- |
+| Models & rules | `emotion.py`, `stress.py`, `rules.py` | Inference + the combine/recommendation rules |
+| Storage | `db.py`, `diary_repository.py`, `user_repository.py` | SQLAlchemy tables & data access |
+| Domain logic | `diary_logic.py` | Mood scoring + the 30-day state machine (pure, easily tested) |
+| Orchestration | `diary_service.py`, `diary_routes.py`, `auth.py`, `auth_routes.py` | Services + Flask blueprints |
+| Web entry | `app.py` | Flask app, prediction endpoints, blueprint wiring |
+| UI | `templates/diary.html`, `static/diary.js`, `static/style.css` | Minimal front end (Chart.js) |
+
+### Emotion model (ONNX, lightweight)
+The EfficientNet-B0 emotion model runs through **onnxruntime** (`model_weights.onnx`)
+— no torch at runtime, keeping the install small enough for a free 512 MB tier.
+The `.onnx` file is generated once from `model_weights.pth` via
+`tools/convert_to_onnx.py` (which *does* need torch installed locally; torch is
+deliberately kept out of `requirements.txt`).
+
+---
+
+## 🧪 Tests
+
 ```bash
 pip install -r requirements.txt
-pytest          # cần onnxruntime + h5py cho tests/test_domain.py
+pytest
 ```
 
-## Lưu ý
-- Nếu label mô hình thật khác thứ tự hiện tại, sửa trong:
-  - `stress.py` → `STRESS_LABELS`
-  - `emotion.py` → `EMOTION_LABELS`
-- Lần build đầu trên Render nhẹ và nhanh hơn nhiều (onnxruntime thay cho torch).
+The suite covers domain logic, repositories, services, routes, and auth.
+`tests/test_domain.py` exercises the real models (needs `onnxruntime` + `h5py`,
+both already in `requirements.txt`).
+
+---
+
+## ☁️ Deploy to Render
+
+The repo ships a `render.yaml` blueprint.
+
+1. Push to GitHub.
+2. Render → **New +** → **Web Service** → pick the repo. Render reads `render.yaml`.
+3. Set `DATABASE_URL` (your Supabase Postgres string) in the dashboard. `SECRET_KEY` is auto-generated and `COOKIE_SECURE=1` is preset.
+4. Deploy.
+
+Manual config (if not using the blueprint):
+- **Build:** `pip install -r requirements.txt`
+- **Start:** `gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120`
+
+---
+
+## 🛠️ Notes
+
+- A one-command local launcher is included for demos: `python demo_server.py`
+  auto-sets a dev `SECRET_KEY` + SQLite and serves on port `5050`.
+- If your real model labels differ in order, edit `STRESS_LABELS` in `stress.py`
+  and `EMOTION_LABELS` in `emotion.py`.
+- Face uploads are capped at 10 MB to limit memory-exhaustion / decompression-bomb risk.
+</content>
+</invoke>
