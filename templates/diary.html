@@ -200,7 +200,15 @@
     .stage-head .greet { color: var(--gold); font-weight: 600; font-size: 13px; margin-bottom: 8px; }
     .stage-head h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(2rem, 1.5rem + 2.2vw, 3rem); line-height: 1.02; letter-spacing: -.5px; margin: 0; }
     .stage-head h1 em { font-style: italic; color: var(--gold); }
-    .stage-head .today-pill, .stage-head .countdown { margin-top: 12px; }
+    .stage-head .head-desc { color: var(--muted); line-height: 1.6; font-size: 14.5px; margin: 14px auto 0; max-width: 36ch; }
+    .stage-head .head-points { list-style: none; padding: 0; margin: 18px 0 0; display: flex; flex-direction: column; gap: 10px; }
+    .stage-head .head-points li { color: var(--ink); font-size: 13.5px; display: flex; gap: 10px; align-items: center; justify-content: center; }
+    .stage-head .head-points li span { flex: 0 0 auto; }
+    .stage-head .today-pill, .stage-head .countdown { margin-top: 16px; }
+    @media (min-width: 900px) {
+      #stageHead .head-desc { margin-left: 0; margin-right: 0; }
+      #stageHead .head-points li { justify-content: flex-start; }
+    }
     .stage-head.gone { opacity: 0; transform: translateY(-14px); pointer-events: none; height: 0; margin: 0; overflow: hidden; }
 
     .stage { display: flex; flex-direction: column; align-items: center; gap: 16px; }
@@ -424,6 +432,12 @@
       <div id="stageHead" class="stage-head">
         <div class="greet" id="checkinHello">Chào bạn</div>
         <h1>Hành trình <em>30 ngày</em> của bạn</h1>
+        <p class="head-desc">Mỗi ngày một tấm ảnh khuôn mặt để ghi lại cảm xúc. Sau 30 ngày, làm khảo sát để nhận đánh giá mức độ stress tổng hợp.</p>
+        <ul class="head-points">
+          <li><span>📸</span> Phân tích cảm xúc tức thời từ ảnh khuôn mặt</li>
+          <li><span>📊</span> Biểu đồ cảm xúc trung bình suốt 30 ngày</li>
+          <li><span>🔒</span> Ảnh không được lưu lại — chỉ giữ kết quả</li>
+        </ul>
         <div id="todayPill" class="today-pill hidden"></div>
         <div class="countdown" id="countdown"></div>
       </div>
