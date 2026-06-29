@@ -42,11 +42,11 @@ async function api(path, options) {
 
 /* ---------- view switching ---------- */
 function showAuth() {
-  show('view-auth'); hide('stage'); hide('stageHead'); hide('logoutBtn');
+  show('view-auth'); hide('stageWrap'); hide('logoutBtn');
   stopCamera();
 }
 function showStage() {
-  hide('view-auth'); show('stage'); show('stageHead'); show('logoutBtn');
+  hide('view-auth'); show('stageWrap'); show('logoutBtn');
 }
 
 /* ---------- charts / analysis (left phone) ---------- */

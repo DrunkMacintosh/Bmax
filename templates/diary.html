@@ -187,6 +187,14 @@
     .rule-cap { font-size: 12px; color: var(--faint); margin-top: 10px; }
 
     /* ===== persistent two-phone stage (app simulator) ===== */
+    /* layout: phones on the left, title on the right (desktop); stacked on mobile */
+    .stage-wrap { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+    #stageHead { order: -1; }
+    @media (min-width: 900px) {
+      .stage-wrap { flex-direction: row; align-items: center; justify-content: center; gap: 52px; }
+      #stageHead { order: 0; text-align: left; margin: 0; flex: 0 0 auto; max-width: 360px; }
+      #stageHead h1 { font-size: clamp(2.4rem, 1.8rem + 2.4vw, 3.6rem); }
+    }
     .stage-head { text-align: center; margin: 2px auto 24px; max-width: 620px; transition: opacity .6s ease, transform .6s var(--ease); }
     .stage-head .greet { color: var(--gold); font-weight: 600; font-size: 13px; margin-bottom: 8px; }
     .stage-head h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(2rem, 1.5rem + 2.2vw, 3rem); line-height: 1.02; letter-spacing: -.5px; margin: 0; }
@@ -282,16 +290,10 @@
       </div>
     </section>
 
-    <!-- headline header (above the persistent stage) -->
-    <div id="stageHead" class="stage-head hidden">
-      <div class="greet" id="checkinHello">Chào bạn</div>
-      <h1>Hành trình <em>30 ngày</em> của bạn</h1>
-      <div id="todayPill" class="today-pill hidden"></div>
-      <div class="countdown" id="countdown"></div>
-    </div>
-
+    <!-- two phones on the left, title on the right -->
+    <div id="stageWrap" class="stage-wrap hidden">
     <!-- STAGE: two persistent iPhones — emotion-status (left) + main (camera→survey→verdict) -->
-    <section id="stage" class="stage hidden mode-checkin">
+    <section id="stage" class="stage mode-checkin">
       <!-- LEFT phone: 30-day emotion status -->
       <div id="leftPhone" class="phone stage-phone">
         <div class="island"></div>
@@ -416,9 +418,18 @@
         </div>
       </div>
     </section>
+
+      <!-- title (right side on desktop) -->
+      <div id="stageHead" class="stage-head">
+        <div class="greet" id="checkinHello">Chào bạn</div>
+        <h1>Hành trình <em>30 ngày</em> của bạn</h1>
+        <div id="todayPill" class="today-pill hidden"></div>
+        <div class="countdown" id="countdown"></div>
+      </div>
+    </div>
   </main>
 
   <script>window.FEATURE_CONFIG = {{ feature_config|tojson if feature_config else '[]' }};</script>
-  <script src="{{ url_for('static', filename='diary.js', v='4') }}"></script>
+  <script src="{{ url_for('static', filename='diary.js', v='5') }}"></script>
 </body>
 </html>
