@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MAXA · Demo Reel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#14110d; --bg-2:#1c1812; --surface:#221d16; --surface-2:#2a241b;
+    --ink:#f6efe3; --muted:#a89a83; --faint:#6f6452;
+    --line:rgba(246,239,227,.10); --line-2:rgba(246,239,227,.18);
+    --gold:#f5b53f; --gold-deep:#e09a22;
+    --happy:#6fe0b0; --neutral:#f5c451; --sad:#fb7a8e;
+    --font-display:'Fraunces',serif; --font-body:'Be Vietnam Pro',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;background:#000;overflow:hidden;font-family:var(--font-body);color:var(--ink);}
+  /* letterbox: center a fixed 16:9 stage, scaled to fit */
+  #app{position:fixed;inset:0;display:grid;place-items:center;background:#000;}
+  #stage{position:relative;width:1280px;height:720px;overflow:hidden;
+    background:
+      radial-gradient(120% 80% at 50% -10%, rgba(245,181,63,.16), transparent 55%),
+      radial-gradient(90% 70% at 115% 10%, rgba(251,122,142,.10), transparent 55%),
+      var(--bg);
+    transform-origin:center center;}
+  #stageInner{position:absolute;inset:0;transform-origin:center center;}
+  .layer{position:absolute;inset:0;}
+  .grain{pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    z-index:60;}
+  .vignette{pointer-events:none;z-index:55;
+    box-shadow:inset 0 0 220px 40px rgba(0,0,0,.7), inset 0 0 60px 0 rgba(0,0,0,.4);}
+
+  /* ---------- scene 1: cold open ---------- */
+  #open{z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;}
+  .logo-lockup{display:flex;align-items:center;gap:18px;}
+  .logo-dot{width:84px;height:84px;border-radius:26px;
+    background:linear-gradient(150deg,var(--gold),var(--gold-deep));
+    box-shadow:0 18px 50px -12px rgba(245,181,63,.7), inset 0 1px 1px rgba(255,255,255,.3);
+    display:grid;place-items:center;font-size:44px;}
+  .brandtype b{font-family:var(--font-display);font-weight:600;font-size:58px;letter-spacing:1px;display:block;line-height:1;}
+  .brandtype span{display:block;font-size:15px;letter-spacing:.42em;text-transform:uppercase;color:var(--gold);margin-top:8px;}
+  .tagline{font-family:var(--font-display);font-style:italic;font-weight:500;font-size:26px;color:var(--muted);}
+  .glint{position:absolute;top:0;left:-40%;width:30%;height:100%;z-index:42;pointer-events:none;
+    background:linear-gradient(105deg,transparent,rgba(255,255,255,.16),transparent);filter:blur(6px);}
+
+  /* ---------- app stage: two phones ---------- */
+  #scene{z-index:20;display:flex;align-items:center;justify-content:center;gap:46px;}
+  .phone{position:relative;width:300px;height:648px;border-radius:46px;padding:11px;
+    background:linear-gradient(180deg,#1a1a1f,#0a0a0c);
+    box-shadow:0 0 0 2px #2c2c32,0 0 0 6px #121214,0 55px 90px -40px rgba(0,0,0,.9), inset 0 1px 1px rgba(255,255,255,.06);}
+  .phone .notch{position:absolute;top:13px;left:50%;transform:translateX(-50%);width:88px;height:25px;background:#000;border-radius:999px;z-index:6;}
+  .phone .sbar{position:absolute;top:15px;left:0;right:0;padding:0 30px;display:flex;justify-content:space-between;font-size:12px;font-weight:700;z-index:5;color:var(--ink);}
+  .screen{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:var(--bg-2);padding:52px 16px 18px;}
+  .sec-h{font-family:var(--font-display);font-weight:500;font-size:16px;display:flex;justify-content:space-between;align-items:baseline;margin:2px 2px 12px;}
+  .sec-h small{font-family:var(--font-body);color:var(--faint);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+  .stat{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;}
+  .stat .n{font-family:var(--font-display);font-weight:600;font-size:25px;line-height:1;}
+  .stat .k{color:var(--faint);font-size:10px;margin-top:6px;}
+  canvas.chart{display:block;width:100%;}
+  .donutwrap{margin-top:8px;display:flex;flex-direction:column;align-items:center;gap:10px;}
+  .legend{display:flex;gap:14px;font-size:10.5px;color:var(--muted);}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:middle;}
+
+  /* right phone panes */
+  .pane{position:absolute;inset:0;padding:52px 16px 18px;}
+  .cam{position:relative;width:100%;aspect-ratio:1/1;margin-top:64px;border-radius:22px;overflow:hidden;
+    background:radial-gradient(120% 120% at 50% 25%, #2a2118, #0c0a07);border:1px solid var(--line);}
+  .cam .face{position:absolute;inset:0;display:grid;place-items:center;}
+  .cam .face svg{width:62%;opacity:.5;}
+  .cam .badge{position:absolute;top:12px;left:12px;background:rgba(12,10,7,.55);border:1px solid var(--line);font-size:11px;font-weight:600;padding:6px 11px;border-radius:999px;}
+  .camflash{position:absolute;inset:0;background:#fff;opacity:0;}
+  .controls{display:flex;justify-content:space-evenly;align-items:center;margin-top:28px;}
+  .ctl{width:46px;height:46px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line-2);display:grid;place-items:center;color:var(--ink);}
+  .ctl svg{width:20px;height:20px;}
+  .shutter{width:74px;height:74px;border-radius:50%;border:4px solid var(--happy);padding:5px;background:transparent;}
+  .shutter b{display:block;width:100%;height:100%;border-radius:50%;background:var(--ink);}
+  .greet{font-family:var(--font-display);font-size:18px;margin:2px 2px 4px;}
+  .greet em{color:var(--gold);font-style:normal;}
+
+  /* survey */
+  .auth-h{font-family:var(--font-display);font-weight:600;font-size:22px;margin-bottom:3px;}
+  .auth-sub{color:var(--muted);font-size:12px;margin-bottom:14px;}
+  .q-top{display:flex;justify-content:space-between;color:var(--muted);font-size:11.5px;margin-bottom:8px;}
+  .bar{height:6px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden;}
+  .bar>span{display:block;height:100%;width:5%;background:linear-gradient(90deg,var(--gold-deep),var(--gold));}
+  .q-text{font-family:var(--font-display);font-weight:500;font-size:18px;line-height:1.3;margin:22px 2px 24px;min-height:96px;}
+  .range{position:relative;height:6px;border-radius:999px;background:var(--surface-2);margin:6px 0;}
+  .range b{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;background:var(--gold);transform:translate(-50%,-50%);box-shadow:0 4px 12px -2px rgba(245,181,63,.6);}
+  .range-val{font-family:var(--font-display);text-align:center;font-weight:600;color:var(--gold);font-size:30px;margin-top:14px;}
+  .nav{display:flex;gap:10px;margin-top:24px;}
+  .nav .btn{flex:1;text-align:center;font-weight:600;font-size:13px;padding:13px;border-radius:13px;}
+  .btn.ghost{background:var(--surface-2);border:1px solid var(--line-2);color:var(--ink);}
+  .btn.gold{background:linear-gradient(150deg,var(--gold),var(--gold-deep));color:#221a09;}
+
+  /* verdict */
+  .verdict{border-radius:20px;padding:18px;border:1px solid var(--line-2);background:var(--bg);}
+  .verdict .cap{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);}
+  .verdict .lv{font-family:var(--font-display);font-weight:600;font-size:24px;margin:7px 0;color:var(--gold);}
+  .verdict p{color:var(--muted);line-height:1.55;font-size:12px;}
+  ul.recs{padding-left:16px;margin-top:12px;color:var(--ink);line-height:1.7;font-size:12px;}
+  ul.recs li::marker{color:var(--gold);}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+  .ruletab{width:100%;border-collapse:separate;border-spacing:4px;margin-top:14px;font-size:11px;}
+  .ruletab th,.ruletab td{padding:8px 4px;text-align:center;border-radius:9px;}
+  .ruletab thead th,.ruletab tbody th{background:var(--surface-2);color:var(--muted);font-weight:600;}
+  .ruletab td{font-weight:700;color:#14110d;}
+  .ruletab td.l1{background:var(--happy);}.ruletab td.l2{background:var(--neutral);}
+  .ruletab td.l3{background:var(--gold);}.ruletab td.l4{background:var(--sad);}
+  .ruletab td.active{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink);}
+
+  /* counter overlay */
+  #counter{z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:96px;pointer-events:none;}
+  #counter .big{font-family:var(--font-display);font-weight:600;font-size:150px;line-height:.9;color:var(--ink);text-shadow:0 10px 50px rgba(0,0,0,.6);}
+  #counter .lab{font-size:13px;letter-spacing:.34em;text-transform:uppercase;color:var(--gold);margin-top:10px;}
+
+  /* captions (lower third) */
+  #cap{position:absolute;left:0;right:0;bottom:64px;z-index:50;text-align:center;}
+  #cap .t{display:inline-block;font-family:var(--font-display);font-weight:500;font-size:34px;letter-spacing:-.2px;
+    background:rgba(20,17,13,.42);padding:10px 26px;border-radius:999px;backdrop-filter:blur(6px);}
+  #cap .t em{font-style:italic;color:var(--gold);}
+
+  /* impact flash */
+  #flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:52;pointer-events:none;}
+
+  /* lockup */
+  #lockup{z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;opacity:0;}
+  #lockup .tagline{font-size:24px;}
+
+  /* start + replay overlay */
+  #start{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:rgba(0,0,0,.86);}
+  #start .card{text-align:center;color:var(--ink);}
+  #start .play{margin-top:22px;display:inline-flex;align-items:center;gap:12px;cursor:pointer;
+    font-weight:600;font-size:17px;padding:16px 30px;border-radius:999px;border:none;
+    background:linear-gradient(150deg,var(--gold),var(--gold-deep));color:#221a09;}
+  #start h2{font-family:var(--font-display);font-weight:600;font-size:30px;}
+  #start p{color:var(--muted);font-size:14px;margin-top:8px;}
+  #hint{position:fixed;bottom:14px;left:0;right:0;z-index:200;text-align:center;color:#6f6452;font-size:12px;font-family:var(--font-body);}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <div id="stageInner">
+
+      <!-- two-phone app stage -->
+      <div id="scene" class="layer">
+        <!-- LEFT: 30-day stats -->
+        <div class="phone" id="leftPhone">
+          <div class="notch"></div>
+          <div class="sbar"><span>9:41</span><span>📶 􀙇 100%</span></div>
+          <div class="screen">
+            <div class="sec-h">Cảm xúc 30 ngày <small>Trung bình &amp; phân bố</small></div>
+            <div class="stats">
+              <div class="stat"><div class="n" id="sAvg">–</div><div class="k">Cảm xúc trung bình</div></div>
+              <div class="stat"><div class="n" id="sDays">0</div><div class="k">Số ngày đã ghi</div></div>
+            </div>
+            <canvas class="chart" id="trend" width="540" height="240"></canvas>
+            <div class="donutwrap">
+              <canvas id="donut" width="240" height="240" style="width:150px;height:150px"></canvas>
+              <div class="legend">
+                <span><i style="background:var(--happy)"></i>Happy</span>
+                <span><i style="background:var(--neutral)"></i>Neutral</span>
+                <span><i style="background:var(--sad)"></i>Sad</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: camera -> survey -> verdict -->
+        <div class="phone" id="rightPhone">
+          <div class="notch"></div>
+          <div class="sbar"><span>9:41</span><span>📶 􀙇 100%</span></div>
+          <div class="screen">
+            <!-- camera -->
+            <div class="pane" id="camPane">
+              <div class="greet">Chào <em>Minh</em></div>
+              <div class="cam">
+                <div class="badge">Hôm nay</div>
+                <div class="face">
+                  <svg viewBox="0 0 100 100" fill="none" stroke="#f5b53f" stroke-width="2.4" stroke-linecap="round">
+                    <circle cx="50" cy="38" r="20"/>
+                    <path d="M18 86c4-18 18-26 32-26s28 8 32 26"/>
+                  </svg>
+                </div>
+                <div class="camflash" id="camflash"></div>
+              </div>
+              <div class="controls">
+                <div class="ctl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/></svg></div>
+                <button class="shutter"><b></b></button>
+                <div class="ctl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h13l-2.5-2.5M3 7l2.5 2.5"/><path d="M21 17H8l2.5 2.5M21 17l-2.5-2.5"/></svg></div>
+              </div>
+            </div>
+
+            <!-- survey -->
+            <div class="pane" id="surveyPane" style="opacity:0">
+              <div class="auth-h">Khảo sát</div>
+              <div class="auth-sub">Hoàn thành 20 câu để nhận kết quả.</div>
+              <div class="q-top"><span id="qCount">Câu 1/20</span><span id="qPct">5%</span></div>
+              <div class="bar"><span id="qBar"></span></div>
+              <div class="q-text" id="qText">Trong 1 tuần gần đây, bạn có cảm thấy áp lực vì bài tập hoặc kiểm tra không?</div>
+              <div class="range"><b id="qKnob" style="left:50%"></b></div>
+              <div class="range-val" id="qVal">3</div>
+              <div class="nav"><div class="btn ghost">Trước</div><div class="btn gold">Tiếp</div></div>
+            </div>
+
+            <!-- verdict -->
+            <div class="pane" id="verdictPane" style="opacity:0">
+              <div class="verdict">
+                <div class="cap">Mức cảnh báo chung</div>
+                <div class="lv">Mức III – Có stress</div>
+                <p>Khảo sát đã cho thấy áp lực đáng kể, dù cảm xúc ảnh chưa biểu lộ buồn rõ ràng.</p>
+                <ul class="recs">
+                  <li>Giảm số việc học nặng trong cùng một ngày.</li>
+                  <li>Ưu tiên môn yếu hoặc việc quan trọng trước.</li>
+                  <li>Theo dõi lại sau vài ngày.</li>
+                </ul>
+              </div>
+              <div class="pair">
+                <div class="stat"><div class="n" style="font-size:15px">Stress 1</div><div class="k">Khảo sát stress</div></div>
+                <div class="stat"><div class="n" style="font-size:15px">😐 Neutral</div><div class="k">Cảm xúc đại diện</div></div>
+              </div>
+              <table class="ruletab">
+                <thead><tr><th>KS \ Ảnh</th><th>😊</th><th>😐</th><th>😟</th></tr></thead>
+                <tbody>
+                  <tr><th>Normal</th><td class="l1">I</td><td class="l1">I</td><td class="l2">II</td></tr>
+                  <tr><th>Stress 1</th><td class="l3">III</td><td class="l3 active" id="activeCell">III</td><td class="l4">IV</td></tr>
+                  <tr><th>Stress 2</th><td class="l3">III</td><td class="l3">III</td><td class="l4">IV</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- day counter overlay -->
+      <div id="counter" class="layer" style="opacity:0"><div class="big" id="cnum">1</div><div class="lab">Ngày</div></div>
+
+      <!-- cold open -->
+      <div id="open" class="layer">
+        <div class="logo-lockup">
+          <div class="logo-dot">🌙</div>
+          <div class="brandtype"><b>MAXA</b><span>Nhật ký cảm xúc</span></div>
+        </div>
+        <div class="tagline">30 ngày — một hành trình cảm xúc</div>
+        <div class="glint" id="glint"></div>
+      </div>
+
+      <!-- lockup -->
+      <div id="lockup" class="layer">
+        <div class="logo-lockup">
+          <div class="logo-dot">🌙</div>
+          <div class="brandtype"><b>MAXA</b><span>Nhật ký cảm xúc</span></div>
+        </div>
+        <div class="tagline">Hiểu cảm xúc của bạn</div>
+      </div>
+
+      <!-- captions + fx -->
+      <div id="cap" style="opacity:0"><span class="t" id="capT"></span></div>
+      <div id="flash" class="layer"></div>
+      <div class="layer grain"></div>
+      <div class="layer vignette"></div>
+    </div>
+  </div>
+</div>
+
+<div id="start">
+  <div class="card">
+    <div class="logo-lockup" style="justify-content:center"><div class="logo-dot">🌙</div><div class="brandtype"><b>MAXA</b><span>Demo Reel</span></div></div>
+    <h2 style="margin-top:24px">Bản demo 25 giây</h2>
+    <p>Bật âm thanh để xem trọn vẹn. Quay màn hình bằng Win + Alt + R.</p>
+    <button class="play" id="playBtn">▶ Phát demo (có âm thanh)</button>
+  </div>
+</div>
+<div id="hint">Phím cách: phát lại · F: toàn màn hình · M: tắt tiếng</div>
+
+<script>
+/* ============================================================
+   MAXA cinematic reel — deterministic render(t) timeline.
+   Every visual is a pure function of elapsed ms so the reel can be
+   played live OR seeked frame-exact (?t=SECONDS) for capture.
+   ============================================================ */
+const DUR = 25500;
+const $ = (s)=>document.querySelector(s);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+// progress within a [s,e] window, 0..1
+const win=(t,s,e)=>clamp((t-s)/(e-s),0,1);
+const easeOut=(t)=>1-Math.pow(1-t,3);
+const easeInOut=(t)=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const smooth=(t)=>t*t*(3-2*t);
+
+/* ---- scale stage to fit viewport ---- */
+function fit(){
+  const s=Math.min(innerWidth/1280, innerHeight/720);
+  $('#stage').style.transform=`scale(${s})`;
+}
+addEventListener('resize',fit); fit();
+
+/* ---- mood data (30-day rising arc) ---- */
+const ARC=[-.60,-.50,-.55,-.40,-.45,-.30,-.35,-.20,-.25,-.10,-.15,0,-.05,.10,.05,.15,.10,.20,.15,.25,.20,.10,.25,.15,.30,.20,.25,.15,.30,.20];
+const BREAK={Happy:11,Neutral:12,Sad:7};
+
+/* ---- canvas chart drawing ---- */
+const trend=$('#trend'), tctx=trend.getContext('2d');
+const donut=$('#donut'), dctx=donut.getContext('2d');
+function drawTrend(p){ // p: 0..1 how much of the arc is drawn
+  const W=trend.width, H=trend.height, pad=18;
+  tctx.clearRect(0,0,W,H);
+  const n=ARC.length;
+  const shown=clamp(p,0,1)*(n-1);
+  const xAt=i=>pad+(W-2*pad)*(i/(n-1));
+  const yAt=v=>H-pad-((v+1)/2)*(H-2*pad);
+  // area
+  tctx.beginPath();
+  let last=Math.floor(shown);
+  tctx.moveTo(xAt(0),yAt(ARC[0]));
+  for(let i=1;i<=last;i++) tctx.lineTo(xAt(i),yAt(ARC[i]));
+  const frac=shown-last;
+  let endX=xAt(last), endY=yAt(ARC[last]);
+  if(last<n-1){ endX=lerp(xAt(last),xAt(last+1),frac); endY=lerp(yAt(ARC[last]),yAt(ARC[last+1]),frac); tctx.lineTo(endX,endY);}
+  const grad=tctx.createLinearGradient(0,pad,0,H);
+  grad.addColorStop(0,'rgba(245,181,63,.34)'); grad.addColorStop(1,'rgba(245,181,63,0)');
+  tctx.lineTo(endX,H-pad); tctx.lineTo(xAt(0),H-pad); tctx.closePath();
+  tctx.fillStyle=grad; tctx.fill();
+  // line
+  tctx.beginPath(); tctx.moveTo(xAt(0),yAt(ARC[0]));
+  for(let i=1;i<=last;i++) tctx.lineTo(xAt(i),yAt(ARC[i]));
+  if(last<n-1) tctx.lineTo(endX,endY);
+  tctx.strokeStyle='#f5b53f'; tctx.lineWidth=4; tctx.lineJoin='round'; tctx.lineCap='round'; tctx.stroke();
+  // head dot
+  tctx.beginPath(); tctx.arc(endX,endY,6,0,7); tctx.fillStyle='#f5b53f'; tctx.fill();
+  tctx.beginPath(); tctx.arc(endX,endY,11,0,7); tctx.strokeStyle='rgba(245,181,63,.4)'; tctx.lineWidth=3; tctx.stroke();
+}
+function drawDonut(p){ // p sweep 0..1
+  const W=donut.width,H=donut.height,cx=W/2,cy=H/2,r=W/2-10,ir=r*.62;
+  dctx.clearRect(0,0,W,H);
+  const total=BREAK.Happy+BREAK.Neutral+BREAK.Sad;
+  const segs=[['#6fe0b0',BREAK.Happy],['#f5c451',BREAK.Neutral],['#fb7a8e',BREAK.Sad]];
+  let a=-Math.PI/2; const sweep=clamp(p,0,1)*Math.PI*2;
+  for(const [col,val] of segs){
+    const frac=val/total, ang=frac*Math.PI*2;
+    const drawn=clamp(sweep-(a+Math.PI/2),0,ang);
+    if(drawn<=0){ a+=ang; continue; }
+    dctx.beginPath(); dctx.arc(cx,cy,r,a,a+drawn); dctx.arc(cx,cy,ir,a+drawn,a,true); dctx.closePath();
+    dctx.fillStyle=col; dctx.fill();
+    dctx.lineWidth=3; dctx.strokeStyle='#1c1812'; dctx.stroke();
+    a+=ang;
+  }
+}
+
+/* ---- helper: set opacity/transform ---- */
+const op=(el,v)=>{el.style.opacity=v;};
+const tf=(el,v)=>{el.style.transform=v;};
+function setCap(text){ const e=$('#capT'); if(e.dataset.tx!==text){ e.innerHTML=text; e.dataset.tx=text; } }
+const SURVEY_Q=[
+  'Trong 1 tuần gần đây, bạn có cảm thấy áp lực vì bài tập hoặc kiểm tra không?',
+  'Bạn có khó tập trung khi học không?',
+  'Bạn có cảm thấy mệt mỏi dù đã nghỉ ngơi không?',
+  'Bạn có lo lắng về kết quả học tập sắp tới không?',
+  'Bạn có ngủ đủ giấc trong tuần này không?'
+];
+
+/* ============================================================
+   render(t): the whole movie as a function of time
+   ============================================================ */
+function render(t){
+  t=clamp(t,0,DUR);
+
+  /* --- cold open (0-3200) --- */
+  const openVis=1-win(t,2600,3200);
+  op($('#open'),openVis);
+  const lg=smooth(win(t,150,950));
+  tf($('.logo-lockup'),`scale(${lerp(.7,1,lg)})`);
+  op($('#open .tagline'),win(t,900,1500));
+  const gl=win(t,1100,2100);
+  $('#glint').style.left=`${lerp(-40,140,gl)}%`;
+  op($('#glint'),gl>0&&gl<1?1:0);
+
+  /* --- stage + phones appear (2800+) --- */
+  const stageOp=win(t,2800,3500);
+  op($('#scene'),stageOp);
+  // camera moves: gentle push toward left during data climb; punch toward right at verdict
+  const climb=win(t,7000,15000), pushL=easeInOut(climb);
+  const verdictPush=win(t,19000,20200);
+  const sc=lerp(1,1.07,pushL)* (1+0.03*easeOut(verdictPush));
+  const tx=lerp(0,70,pushL) - lerp(0,90,easeOut(verdictPush)); // px in stage space
+  const lift=lerp(64,0,easeOut(win(t,2800,3700)));
+  tf($('#stageInner'),`translate(${tx}px,0) scale(${sc})`);
+  tf($('#scene'),`translateY(${lift}px)`);
+
+  /* --- left phone charts + stats --- */
+  const drawP=easeInOut(win(t,7200,13800));
+  drawTrend( t<7200 ? 0.02 : drawP );
+  drawDonut( win(t,9000,12800) );
+  const dayN=Math.round(lerp(1,30,easeInOut(win(t,7000,13200))));
+  $('#sDays').textContent = t<7000?0:dayN;
+  // avg label flips sad -> neutral as the trend brightens
+  const avg=$('#sAvg');
+  if(t<9500){ avg.textContent='😟 Sad'; avg.style.color='var(--sad)'; }
+  else { avg.textContent='😐 Neutral'; avg.style.color='var(--neutral)'; }
+
+  /* --- day counter overlay --- */
+  const cOp = win(t,7000,7600)*(1-win(t,13400,14200));
+  op($('#counter'),cOp);
+  $('#cnum').textContent=dayN;
+
+  /* --- right phone: camera flash --- */
+  op($('#camflash'), Math.max(0, (1-win(t,4200,4700)) - (1-win(t,4050,4200)) ));
+  // camera pane visible until survey
+  op($('#camPane'), 1-win(t,15300,15700));
+
+  /* --- right phone shake at morphs --- */
+  let shake='';
+  const sh1=win(t,15300,15750), sh2=win(t,18950,19450);
+  const sAmt = (sh1>0&&sh1<1? Math.sin(sh1*Math.PI*4)*(1-sh1)*8 : 0)
+             + (sh2>0&&sh2<1? Math.sin(sh2*Math.PI*5)*(1-sh2)*10 : 0);
+  tf($('#rightPhone'),`translateX(${sAmt}px) rotate(${sAmt*0.12}deg)`);
+
+  /* --- survey (15700-19000) --- */
+  const surOp=win(t,15600,16000)*(1-win(t,18900,19300));
+  op($('#surveyPane'),surOp);
+  const sp=win(t,16000,18700); // survey rush progress
+  const pct=Math.round(lerp(5,100,easeInOut(sp)));
+  $('#qBar').style.width=pct+'%';
+  $('#qPct').textContent=pct+'%';
+  const qN=clamp(Math.round(lerp(1,20,easeInOut(sp))),1,20);
+  $('#qCount').textContent=`Câu ${qN}/20`;
+  $('#qText').textContent=SURVEY_Q[Math.min(SURVEY_Q.length-1,Math.floor(sp*SURVEY_Q.length))];
+  const knob=lerp(20,82,Math.abs(Math.sin(sp*9)));
+  $('#qKnob').style.left=knob+'%';
+  $('#qVal').textContent=Math.round(lerp(0,5,knob/100));
+
+  /* --- verdict (19000+) --- */
+  const verOp=win(t,19200,19700);
+  op($('#verdictPane'), verOp*(1-win(t,23900,24400)) );
+  // active cell glow pulse
+  const glow=0.5+0.5*Math.sin(t/180);
+  $('#activeCell').style.boxShadow=`0 0 0 2px var(--bg),0 0 0 ${3+glow*3}px rgba(245,181,63,${.5+glow*.5})`;
+
+  /* --- impact flash on the beat-drop --- */
+  op($('#flash'), Math.max(0,(1-win(t,19000,19350))-(1-win(t,18900,19000))) *0.9 );
+
+  /* --- captions --- */
+  let capText='', capOp=0;
+  const seg=(s,e,txt)=>{ const o=win(t,s,s+350)*(1-win(t,e-350,e)); if(o>capOp){capOp=o;capText=txt;} };
+  seg(3700,7000,'Mỗi ngày một <em>khoảnh khắc</em>');
+  seg(7300,15000,'30 ngày cảm xúc, <em>được ghi lại</em>');
+  seg(15800,19000,'Khảo sát <em>mở khóa</em>');
+  seg(19400,23900,'<em>Kết quả</em> tổng hợp');
+  setCap(capText); op($('#cap'),capOp);
+
+  /* --- phones fade for lockup; lockup in --- */
+  const endFade=win(t,23900,24500);
+  op($('#scene'), Math.min(op2($('#scene')), 1-endFade) );
+  op($('#counter'), Math.min(parseFloat($('#counter').style.opacity||0),1-endFade));
+  op($('#lockup'), win(t,24300,24900)*(1-win(t,25300,25500)) );
+}
+function op2(el){ return parseFloat(el.style.opacity||1); }
+
+/* ============================================================
+   playback / audio / controls
+   ============================================================ */
+let startTs=null, raf=null, audioCtx=null, master=null, muted=false;
+function frame(now){
+  const t=now-startTs;
+  render(t);
+  if(t<DUR){ raf=requestAnimationFrame(frame); }
+}
+function play(){
+  cancelAnimationFrame(raf);
+  startTs=performance.now();
+  if(audioCtx) startScore();
+  raf=requestAnimationFrame(frame);
+}
+
+/* --- minimal synthesized electronic score (royalty-free) --- */
+function startScore(){
+  const ctx=audioCtx, t0=ctx.currentTime+0.05;
+  master.gain.cancelScheduledValues(t0); master.gain.setValueAtTime(muted?0:0.0001,t0);
+  master.gain.exponentialRampToValueAtTime(muted?0.0001:0.6,t0+0.4);
+  const beat=0.5; // 120bpm
+  const note=(freq,start,dur,type,gain,glideTo)=>{
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.type=type; o.frequency.setValueAtTime(freq,t0+start);
+    if(glideTo) o.frequency.exponentialRampToValueAtTime(glideTo,t0+start+dur);
+    g.gain.setValueAtTime(0.0001,t0+start);
+    g.gain.exponentialRampToValueAtTime(gain,t0+start+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+start+dur);
+    o.connect(g).connect(master); o.start(t0+start); o.stop(t0+start+dur+0.05);
+  };
+  const kick=(start)=>{ const o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(160,t0+start); o.frequency.exponentialRampToValueAtTime(45,t0+start+0.12);
+    g.gain.setValueAtTime(0.9,t0+start); g.gain.exponentialRampToValueAtTime(0.0001,t0+start+0.22);
+    o.connect(g).connect(master); o.start(t0+start); o.stop(t0+start+0.25); };
+  const noise=(start,dur,gain,sweepUp)=>{ const b=ctx.createBuffer(1,ctx.sampleRate*dur,ctx.sampleRate);
+    const d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    const s=ctx.createBufferSource(); s.buffer=b; const f=ctx.createBiquadFilter(); f.type='bandpass';
+    f.frequency.setValueAtTime(sweepUp?400:1200,t0+start); if(sweepUp) f.frequency.exponentialRampToValueAtTime(6000,t0+start+dur);
+    const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t0+start); g.gain.exponentialRampToValueAtTime(gain,t0+start+dur*0.6); g.gain.exponentialRampToValueAtTime(0.0001,t0+start+dur);
+    s.connect(f).connect(g).connect(master); s.start(t0+start); s.stop(t0+start+dur); };
+  // pad through the whole piece
+  note(110,0,25,'sawtooth',0.05); note(164.81,0,25,'sawtooth',0.04);
+  // kicks from 3s to 19s (four on the floor), then sparse
+  for(let s=3; s<19; s+=beat) kick(s);
+  for(let s=19.5; s<24; s+=beat*2) kick(s);
+  // bass pulse 3-15
+  const bass=[55,55,73.42,65.41];
+  for(let i=0,s=3;s<15;s+=beat,i++) note(bass[i%4],s,beat*0.9,'square',0.10);
+  // rising arpeggio 7-15
+  const arp=[220,277.18,329.63,440,329.63,277.18];
+  for(let i=0,s=7;s<15;s+=beat/2,i++) note(arp[i%arp.length],s,beat/2*0.8,'triangle',0.07);
+  // riser into the verdict 16.5-19
+  noise(16.5,2.5,0.18,true);
+  // impact at 19 (verdict beat-drop)
+  kick(19); note(55,19,1.2,'sawtooth',0.22,27.5); noise(19,0.5,0.25,false);
+  // outro chord 19.2
+  note(146.83,19.2,5,'sawtooth',0.06); note(220,19.2,5,'sawtooth',0.05); note(293.66,19.2,5,'triangle',0.04);
+}
+
+/* --- start gesture --- */
+function begin(){
+  $('#start').style.display='none';
+  try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); master=audioCtx.createGain(); master.gain.value=0.0001; master.connect(audioCtx.destination); }catch(e){ audioCtx=null; }
+  play();
+}
+$('#playBtn').addEventListener('click',begin);
+
+/* --- keyboard --- */
+addEventListener('keydown',(e)=>{
+  if(e.code==='Space'){ e.preventDefault(); if($('#start').style.display==='none') play(); }
+  if(e.key==='f'||e.key==='F'){ if(!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+  if(e.key==='m'||e.key==='M'){ muted=!muted; if(master) master.gain.value=muted?0.0001:0.6; }
+});
+
+/* --- seek mode for headless capture: ?t=SECONDS renders one exact frame --- */
+const qp=new URLSearchParams(location.search);
+if(qp.has('t')){
+  $('#start').style.display='none'; $('#hint').style.display='none';
+  render(parseFloat(qp.get('t'))*1000);
+}
+</script>
+</body>
+</html>
