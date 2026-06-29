@@ -217,6 +217,9 @@
     #mainPhone { z-index: 2; }
     /* camera centered inside the main phone during check-in */
     #camPane { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+    /* hide the iPhone screen scrollbar (keep scrolling functional) */
+    .phone .screen { scrollbar-width: none; -ms-overflow-style: none; }
+    .phone .screen::-webkit-scrollbar { width: 0; height: 0; display: none; }
     .stage.mode-survey #leftPhone { display: none; } /* mobile: hide analysis during survey */
 
     @media (min-width: 900px) {
