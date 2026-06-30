@@ -133,6 +133,20 @@
   .rv-level{font-family:var(--font-display);font-weight:600;font-size:158px;line-height:.86;color:#fff;text-shadow:0 16px 70px rgba(245,181,63,.45),0 6px 30px rgba(0,0,0,.5);}
   .rv-sub{font-family:var(--font-display);font-style:italic;font-weight:500;font-size:31px;margin-top:16px;color:var(--ink);}
 
+  /* victory celebration */
+  #victory{z-index:47;display:grid;place-items:center;}
+  .vic-bg{position:absolute;inset:0;background:
+    radial-gradient(60% 55% at 50% 44%, rgba(245,181,63,.30), transparent 70%),
+    radial-gradient(80% 70% at 50% 50%, rgba(111,224,176,.10), transparent 75%),
+    rgba(10,8,5,.86);}
+  .vic-center{position:relative;text-align:center;transform-origin:center center;}
+  .vic-badge{width:108px;height:108px;border-radius:50%;margin:0 auto 22px;display:grid;place-items:center;
+    font-size:54px;color:#1c1407;background:linear-gradient(150deg,var(--gold),var(--gold-deep));
+    box-shadow:0 18px 60px -10px rgba(245,181,63,.75), inset 0 2px 2px rgba(255,255,255,.4);}
+  .vic-h{font-family:var(--font-display);font-weight:600;font-size:84px;line-height:.95;color:var(--ink);text-shadow:0 12px 50px rgba(0,0,0,.5);}
+  .vic-h em{font-style:italic;color:var(--gold);}
+  .vic-sub{font-family:var(--font-body);font-size:21px;color:var(--muted);margin-top:18px;}
+
   /* captions (lower third) */
   #cap{position:absolute;left:0;right:0;bottom:64px;z-index:50;text-align:center;}
   #cap .t{display:inline-block;font-family:var(--font-display);font-weight:500;font-size:34px;letter-spacing:-.2px;
@@ -280,6 +294,16 @@
         <div class="glint" id="glint"></div>
       </div>
 
+      <!-- victory celebration -->
+      <div id="victory" class="layer" style="opacity:0">
+        <div class="vic-bg"></div>
+        <div class="vic-center">
+          <div class="vic-badge">✓</div>
+          <div class="vic-h">Hành trình <em>hoàn tất</em></div>
+          <div class="vic-sub">30 ngày · Bạn đã hiểu cảm xúc của mình rõ hơn.</div>
+        </div>
+      </div>
+
       <!-- lockup -->
       <div id="lockup" class="layer">
         <div class="logo-lockup">
@@ -314,8 +338,9 @@
    Every visual is a pure function of elapsed ms so the reel can be
    played live OR seeked frame-exact (?t=SECONDS) for capture.
    ============================================================ */
-const DUR = 27000;
+const DUR = 29000;
 const IMPACT = 19600;            // the beat-drop / shockwave instant (ms)
+const VSTART = 24500;            // victory celebration instant (ms)
 const LV_HEX = '#f5b53f';        // Mức III -> orange/gold theme
 const $ = (s)=>document.querySelector(s);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -390,10 +415,25 @@ const fx=$('#fx'), fctx=fx.getContext('2d');
 const NP=92, FXC=[640,300];           // particle count + burst center (stage px)
 const hash=(i,s)=>{ const x=Math.sin(i*12.9898+s*78.233)*43758.5453; return x-Math.floor(x); };
 function hexA(hex,a){ const n=parseInt(hex.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
+function drawConfetti(ms){
+  const lt=ms/1000;
+  const COLS=['#f5b53f','#6fe0b0','#ffffff','#e09a22','#f5c451'];
+  for(let i=0;i<130;i++){
+    const delay=hash(i,6)*0.7, tt=lt-delay; if(tt<0) continue;
+    const fall=120+hash(i,7)*170, y=-30+fall*tt; if(y>740) continue;
+    const x=hash(i,5)*1280+Math.sin(tt*3+hash(i,8)*6)*32;
+    const w=7+hash(i,9)*7, h=4+hash(i,10)*5, rot=tt*4+hash(i,8)*6;
+    const life=y>610?Math.max(0,1-(y-610)/130):1;
+    fctx.save(); fctx.translate(x,y); fctx.rotate(rot);
+    fctx.globalAlpha=life; fctx.fillStyle=COLS[Math.floor(hash(i,11)*COLS.length)];
+    fctx.fillRect(-w/2,-h/2,w,h); fctx.restore();
+  }
+  fctx.globalAlpha=1;
+}
 function drawFx(t){
-  const local=(t-IMPACT)/1000;       // seconds since impact
-  if(local<-0.05||local>1.5){ fctx.clearRect(0,0,fx.width,fx.height); return; }
   fctx.clearRect(0,0,fx.width,fx.height);
+  const local=(t-IMPACT)/1000;       // seconds since impact
+  if(local>=-0.05 && local<=1.5){
   const [cx,cy]=FXC;
   // shockwave rings
   for(let r=0;r<2;r++){
@@ -418,6 +458,8 @@ function drawFx(t){
     fctx.shadowColor=hexA(LV_HEX,life*0.8); fctx.shadowBlur=10; fctx.fill();
   }
   fctx.shadowBlur=0;
+  }
+  if(t>=VSTART-50 && t<=DUR) drawConfetti(t-VSTART);
 }
 
 /* ---- helper: set opacity/transform ---- */
@@ -507,8 +549,8 @@ function render(t){
   const veilOp=Math.min(win(t,18500,19200), 1-win(t,21900,22900))*0.84;
   op($('#veil'),veilOp);
   op($('#analyze'), win(t,18600,18900)*(1-win(t,19450,19650)) );  // "Đang phân tích…"
-  drawFx(t);                                                       // shockwave + particles
-  op($('#fx'), (t>=IMPACT-60 && t<=IMPACT+1500)?1:0 );
+  drawFx(t);                                                       // shockwave + particles + confetti
+  op($('#fx'), ((t>=IMPACT-60 && t<=IMPACT+1500)||(t>=VSTART-50))?1:0 );
   // level hero: erupt with overshoot, hold, then shrink/settle toward the card
   const heroOut=win(t,21700,22600);
   op($('#reveal'), win(t,IMPACT,IMPACT+260)*(1-heroOut) );
@@ -518,8 +560,8 @@ function render(t){
   tf($('.rv-center'),`scale(${Math.max(0.01,overshoot*settleScale)}) translateY(${-60*heroOut}px)`);
   op($('#rvFlood'), (1-heroOut)*easeOut(win(t,IMPACT,IMPACT+400)) );
 
-  /* --- verdict card settles in (21.9+) --- */
-  const verOp=win(t,21900,22600)*(1-win(t,25800,26200));
+  /* --- verdict card settles in (21.9+), clears for victory --- */
+  const verOp=win(t,21900,22600)*(1-win(t,23800,24300));
   op($('#verdictPane'), verOp );
   const glow=0.5+0.5*Math.sin(t/180);
   $('#activeCell').style.boxShadow=`0 0 0 2px var(--bg),0 0 0 ${3+glow*3}px rgba(245,181,63,${.5+glow*.5})`;
@@ -534,14 +576,21 @@ function render(t){
   seg(7300,14800,'30 ngày cảm xúc, <em>được ghi lại</em>');
   seg(15800,18400,'Khảo sát <em>mở khóa</em>');
   seg(19900,21700,'<em>Mức độ stress</em> của bạn');
-  seg(22600,25700,'<em>Kết quả</em> tổng hợp');
+  seg(22600,23900,'<em>Kết quả</em> tổng hợp');
   setCap(capText); op($('#cap'),capOp);
 
-  /* --- phones fade for lockup; lockup in --- */
-  const endFade=win(t,25800,26400);
-  op($('#scene'), Math.min(op2($('#scene')), 1-endFade) );
-  op($('#counter'), Math.min(parseFloat($('#counter').style.opacity||0),1-endFade));
-  op($('#lockup'), win(t,26000,26500)*(1-win(t,26900,27000)) );
+  /* --- victory celebration (24.5+) --- */
+  const vicOp=win(t,24300,24800)*(1-win(t,27800,28300));
+  op($('#victory'), vicOp);
+  const vb=win(t,24500,25200);
+  const vScale = vb<1 ? 1.1*easeOut(vb) : 1.1-0.1*easeOut(win(t,25200,25600));
+  tf($('.vic-center'),`scale(${Math.max(0.01,vScale)})`);
+
+  /* --- clear phones/verdict for victory; lockup at the end --- */
+  const clearVic=win(t,23800,24300);
+  op($('#scene'), Math.min(op2($('#scene')), 1-clearVic) );
+  op($('#counter'), Math.min(parseFloat($('#counter').style.opacity||0),1-clearVic));
+  op($('#lockup'), win(t,28100,28600) );
 }
 function op2(el){ return parseFloat(el.style.opacity||1); }
 
@@ -587,7 +636,7 @@ function startScore(){
     const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t0+start); g.gain.exponentialRampToValueAtTime(gain,t0+start+dur*0.6); g.gain.exponentialRampToValueAtTime(0.0001,t0+start+dur);
     s.connect(f).connect(g).connect(master); s.start(t0+start); s.stop(t0+start+dur); };
   // pad through the whole piece
-  note(110,0,27,'sawtooth',0.05); note(164.81,0,27,'sawtooth',0.04);
+  note(110,0,29,'sawtooth',0.05); note(164.81,0,29,'sawtooth',0.04);
   // kicks 3s..18.5s (four on the floor)
   for(let s=3; s<18.5; s+=beat) kick(s);
   // suspense heartbeat through the "analyzing" beat
@@ -605,7 +654,14 @@ function startScore(){
   // IMPACT at 19.6 (beat-drop + level eruption)
   kick(19.6); note(55,19.6,1.4,'sawtooth',0.24,27.5); noise(19.6,0.55,0.26,false);
   // outro chord
-  note(146.83,19.8,6,'sawtooth',0.06); note(220,19.8,6,'sawtooth',0.05); note(293.66,19.8,6,'triangle',0.04);
+  note(146.83,19.8,5,'sawtooth',0.06); note(220,19.8,5,'sawtooth',0.05); note(293.66,19.8,5,'triangle',0.04);
+  // VICTORY uplift at 24.5 — bright major chord + rising bells + claps
+  const vc=[261.63,329.63,392.00,523.25];          // C E G C
+  vc.forEach((f)=> note(f,24.5,4.2,'triangle',0.07));
+  const bells=[523.25,659.25,783.99,1046.50];
+  for(let i=0,s=24.5;i<10;i++,s+=0.18) note(bells[i%4],s,0.5,'sine',0.06);
+  for(let s=24.5;s<28;s+=0.5){ kick(s); noise(s,0.06,0.09,false); }
+  vc.forEach((f)=> note(f*1.0,27.9,1.6,'triangle',0.06));   // final resolve on lockup
 }
 
 /* --- start gesture --- */

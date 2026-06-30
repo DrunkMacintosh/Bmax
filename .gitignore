@@ -7,3 +7,6 @@ venv/
 diary_dev.db
 *.sqlite
 .env
+
+# demo render artifacts (large binaries / generated)
+demo/maxa_demo.mp4
