@@ -6,15 +6,24 @@ otherwise fail.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from typing import Any, Callable
 
 from flask import Blueprint, jsonify, render_template, request
 
 import demo_scenarios
 import demo_service as svc
 
+# The stress model is injected as a duck-typed object exposing
+# predict_proba(features) -> array-like of probabilities (real callers pass
+# stress.H5DenseSurveyModel; tests pass a lightweight fake with the same
+# shape), so a precise type isn't reasonable here.
+StressModel = Any
+NormalizeSurveyInput = Callable[[dict[str, Any]], Any]
+CombineRule = Callable[[str, str], dict[str, Any]]
 
-def _serialize_scenarios(today) -> dict:
+
+def _serialize_scenarios(today: date) -> dict:
     return {
         route: [
             {
@@ -28,8 +37,13 @@ def _serialize_scenarios(today) -> dict:
     }
 
 
-def create_demo_blueprint(stress_model, normalize_survey_input, stress_labels,
-                          combine_rule, feature_config) -> Blueprint:
+def create_demo_blueprint(
+    stress_model: StressModel,
+    normalize_survey_input: NormalizeSurveyInput,
+    stress_labels: list[str],
+    combine_rule: CombineRule,
+    feature_config: list[dict[str, Any]],
+) -> Blueprint:
     bp = Blueprint("demo", __name__)
 
     @bp.get("/demo")
@@ -54,10 +68,19 @@ def create_demo_blueprint(stress_model, normalize_survey_input, stress_labels,
             answers = svc.parse_answers(payload.get("answers"))
         except ValueError as exc:
             return jsonify({"ok": False, "message": str(exc)}), 400
-        result = svc.build_demo_result(
-            stress_model, normalize_survey_input, stress_labels, combine_rule,
-            entries, answers,
-        )
+
+        try:
+            result = svc.build_demo_result(
+                stress_model, normalize_survey_input, stress_labels, combine_rule,
+                entries, answers,
+            )
+        except Exception as exc:
+            print(f"[ERROR] demo_result: {exc}")
+            return jsonify({
+                "ok": False,
+                "message": "Lỗi xử lý demo. Vui lòng thử lại.",
+            }), 500
+
         return jsonify({"ok": True, **result})
 
     return bp

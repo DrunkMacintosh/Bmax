@@ -1,3 +1,5 @@
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +16,11 @@ class FakeStressModel:
         return np.array([[0.2, 0.7, 0.1]])
 
 
+class RaisingStressModel:
+    def predict_proba(self, x):
+        raise RuntimeError("boom: unexpected model failure")
+
+
 STRESS_LABELS = ["Normal", "Stress level 1", "Stress level 2"]
 
 
@@ -24,14 +31,14 @@ def _normalize(payload):
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _client():
+def _client(stress_model=None):
     # Absolute paths: Flask resolves relative template_folder against the tests
     # package, so a relative path here breaks depending on where pytest is run.
     app = Flask(__name__, template_folder=str(ROOT / "templates"),
                 static_folder=str(ROOT / "static"))
     app.secret_key = "test"
     app.register_blueprint(create_demo_blueprint(
-        FakeStressModel(), _normalize, STRESS_LABELS, rules.combine_rule,
+        stress_model or FakeStressModel(), _normalize, STRESS_LABELS, rules.combine_rule,
         stress.FEATURE_CONFIG,
     ))
     return app.test_client()
@@ -89,9 +96,41 @@ def test_result_rejects_empty_body():
     assert resp.status_code == 400
 
 
+def test_result_returns_500_on_unexpected_model_failure():
+    # Validation passes, but the injected stress model blows up. This must
+    # surface as a genuine server fault (500), not masquerade as a client
+    # error (400) or bubble up as an unhandled exception.
+    resp = _client(stress_model=RaisingStressModel()).post(
+        "/api/demo/result", json=_payload("good")
+    )
+    assert resp.status_code == 500
+    body = resp.get_json()
+    assert body["ok"] is False
+    assert body["message"]
+
+
 def test_result_needs_no_database():
-    # The blueprint factory takes no engine; importing it must not touch db.
+    # The blueprint factory takes no engine parameter.
     import inspect
-    import demo_routes
     assert "engine" not in inspect.signature(create_demo_blueprint).parameters
-    assert "import db" not in inspect.getsource(demo_routes)
+
+    # Importing demo_routes pulls in its transitive import graph
+    # (demo_scenarios, demo_service, diary_logic, rules). Run that import in
+    # a clean subprocess interpreter and assert no database module ever gets
+    # loaded, so the guarantee holds even if a db import is added several
+    # layers deep rather than in demo_routes.py itself.
+    script = (
+        "import sys\n"
+        "import demo_routes\n"
+        "assert 'db' not in sys.modules, 'db module was imported'\n"
+        "assert 'sqlalchemy' not in sys.modules, 'sqlalchemy was imported'\n"
+        "print('NO_DB_IMPORTS')\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "NO_DB_IMPORTS" in result.stdout
