@@ -1,8 +1,11 @@
 from datetime import date
 
+import numpy as np
 import pytest
 
 import demo_service as svc
+import rules
+import demo_scenarios as ds
 
 GOOD_ENTRY = {"entry_date": "2026-09-01", "label": "Happy", "mood_score": 1}
 GOOD_ANSWERS = {f"q{i}": 3 for i in range(1, 21)}
@@ -91,3 +94,50 @@ def test_parse_answers_rejects_non_numeric():
     bad = dict(GOOD_ANSWERS, q7="nhiều")
     with pytest.raises(ValueError):
         svc.parse_answers(bad)
+
+
+class FakeStressModel:
+    """Always predicts index 1 -> "Stress level 1"."""
+
+    def predict_proba(self, x):
+        return np.array([[0.2, 0.7, 0.1]])
+
+
+STRESS_LABELS = ["Normal", "Stress level 1", "Stress level 2"]
+
+
+def _normalize(payload):
+    return np.array([[float(payload[f"q{i}"]) for i in range(1, 21)]], dtype=np.float32)
+
+
+def _result_for(route):
+    entries = ds.build_entries(route, date(2026, 9, 5))
+    answers = svc.parse_answers(ds.build_answers(route))
+    return svc.build_demo_result(
+        FakeStressModel(), _normalize, STRESS_LABELS, rules.combine_rule, entries, answers,
+    )
+
+
+def test_build_demo_result_shape():
+    out = _result_for("good")
+    assert set(out) == {"stress", "summary", "combined", "representative"}
+    assert set(out["stress"]) == {
+        "label", "confidence", "color", "icon", "analysis", "recommendations",
+    }
+
+
+def test_build_demo_result_uses_model_prediction():
+    out = _result_for("good")
+    assert out["stress"]["label"] == "Stress level 1"
+    assert out["stress"]["confidence"] == 70.0
+
+
+def test_build_demo_result_representative_follows_route():
+    assert _result_for("good")["representative"] == "Happy"
+    assert _result_for("hard")["representative"] == "Sad"
+    assert _result_for("mixed")["representative"] == "Neutral"
+
+
+def test_build_demo_result_combined_is_never_undetermined():
+    for route in ds.ROUTE_MIX:
+        assert _result_for(route)["combined"]["level"] != "Chưa xác định"

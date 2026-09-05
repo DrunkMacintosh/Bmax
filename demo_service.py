@@ -7,7 +7,10 @@ from __future__ import annotations
 
 from datetime import date
 
+import numpy as np
+
 import diary_logic as dl
+from rules import survey_analysis, survey_recommendations
 
 MAX_ENTRIES = 60
 ANSWER_COUNT = 20
@@ -71,3 +74,35 @@ def parse_answers(raw) -> dict[str, float]:
             )
         answers[name] = value
     return answers
+
+
+def build_demo_result(stress_model, normalize_survey_input, stress_labels,
+                      combine_rule, entries, answers) -> dict:
+    """Assemble the demo verdict from the real models and rules.
+
+    Contains no business logic of its own: the summary, stress prediction and
+    combination all come from the same code the real product uses, so the demo
+    verdict cannot drift from a real one.
+    """
+    probabilities = stress_model.predict_proba(normalize_survey_input(answers))[0]
+    index = int(np.argmax(probabilities))
+    stress_label = stress_labels[index]
+    confidence = round(float(probabilities[index]) * 100, 2)
+
+    summary = dl.build_summary(entries)
+    representative = summary["representative"]
+    color, icon, analysis = survey_analysis(stress_label)
+
+    return {
+        "stress": {
+            "label": stress_label,
+            "confidence": confidence,
+            "color": color,
+            "icon": icon,
+            "analysis": analysis,
+            "recommendations": survey_recommendations(stress_label),
+        },
+        "summary": summary,
+        "combined": combine_rule(stress_label, representative),
+        "representative": representative,
+    }
