@@ -10,3 +10,6 @@ diary_dev.db
 
 # demo render artifacts (large binaries / generated)
 demo/maxa_demo.mp4
+
+# local Claude Code dev-server launcher
+.claude/
