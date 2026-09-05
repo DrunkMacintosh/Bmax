@@ -10,6 +10,7 @@ from PIL import Image
 
 import db
 from auth_routes import create_auth_blueprint
+from demo_routes import create_demo_blueprint
 from diary_routes import create_diary_blueprint
 from emotion import EMOTION_LABELS, emotion_model
 from rules import combine_rule, emotion_analysis, survey_analysis, survey_recommendations
@@ -54,6 +55,12 @@ try:
     ))
 except Exception as exc:  # pragma: no cover - surfaced in logs at boot
     print(f'[WARN] Diary database not configured: {exc}')
+
+# Demo mode needs no database, so it registers unconditionally — it stays
+# available even when DATABASE_URL is misconfigured.
+app.register_blueprint(create_demo_blueprint(
+    stress_model, normalize_survey_input, STRESS_LABELS, combine_rule, FEATURE_CONFIG,
+))
 
 
 # -----------------------------------------------------------------------------
