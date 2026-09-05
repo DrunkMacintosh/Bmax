@@ -49,6 +49,20 @@ def test_parse_entries_rejects_missing_date():
         svc.parse_entries([{"label": "Happy"}])
 
 
+def test_parse_entries_rejects_unhashable_label():
+    # JSON arrays/objects decode to list/dict, which are unhashable and must
+    # not blow up the `in` check with an unhandled TypeError.
+    with pytest.raises(ValueError):
+        svc.parse_entries([{"entry_date": "2026-09-01", "label": ["Happy"]}])
+
+
+def test_parse_entries_rejects_non_string_label():
+    with pytest.raises(ValueError):
+        svc.parse_entries([{"entry_date": "2026-09-01", "label": 42}])
+    with pytest.raises(ValueError):
+        svc.parse_entries([{"entry_date": "2026-09-01", "label": None}])
+
+
 def test_parse_answers_accepts_all_twenty():
     out = svc.parse_answers(GOOD_ANSWERS)
     assert len(out) == 20

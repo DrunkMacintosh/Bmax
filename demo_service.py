@@ -32,7 +32,7 @@ def parse_entries(raw) -> list[dict]:
         if not isinstance(item, dict):
             raise ValueError("Dữ liệu ngày không hợp lệ.")
         label = item.get("label")
-        if label not in _VALID_LABELS:
+        if not isinstance(label, str) or label not in _VALID_LABELS:
             raise ValueError(f"Nhãn cảm xúc không hợp lệ: {label!r}")
         try:
             entry_date = date.fromisoformat(str(item.get("entry_date", "")))
