@@ -1,0 +1,73 @@
+"""Validation and verdict assembly for the judge demo.
+
+Pure and database-free. Everything here operates on values handed in by the
+caller, so the demo depends on no persistent state.
+"""
+from __future__ import annotations
+
+from datetime import date
+
+import diary_logic as dl
+
+MAX_ENTRIES = 60
+ANSWER_COUNT = 20
+ANSWER_MIN = 0
+ANSWER_MAX = 5
+_VALID_LABELS = frozenset(dl.ALL_LABELS)
+
+
+def parse_entries(raw) -> list[dict]:
+    """Validate client-supplied journey days.
+
+    ``mood_score`` is always derived from the label rather than trusted, so a
+    hostile client cannot skew the average.
+    """
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("Cần ít nhất một ngày dữ liệu.")
+    if len(raw) > MAX_ENTRIES:
+        raise ValueError(f"Tối đa {MAX_ENTRIES} ngày dữ liệu.")
+
+    entries: list[dict] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            raise ValueError("Dữ liệu ngày không hợp lệ.")
+        label = item.get("label")
+        if label not in _VALID_LABELS:
+            raise ValueError(f"Nhãn cảm xúc không hợp lệ: {label!r}")
+        try:
+            entry_date = date.fromisoformat(str(item.get("entry_date", "")))
+        except ValueError:
+            raise ValueError("entry_date phải là ngày dạng YYYY-MM-DD.") from None
+        entries.append({
+            "entry_date": entry_date,
+            "label": label,
+            "mood_score": dl.label_to_score(label),
+        })
+    return entries
+
+
+def parse_answers(raw) -> dict[str, float]:
+    """Require all 20 survey answers, numeric and in range.
+
+    Closes the silent-zeros gap in ``stress.normalize_survey_input``, which
+    defaults any missing answer to 0 and would otherwise return a confident
+    verdict for a blank survey.
+    """
+    if not isinstance(raw, dict):
+        raise ValueError("Câu trả lời khảo sát không hợp lệ.")
+
+    answers: dict[str, float] = {}
+    for index in range(1, ANSWER_COUNT + 1):
+        name = f"q{index}"
+        if name not in raw:
+            raise ValueError(f"Thiếu câu trả lời cho {name}.")
+        try:
+            value = float(raw[name])
+        except (TypeError, ValueError):
+            raise ValueError(f"Câu trả lời {name} phải là số.") from None
+        if not ANSWER_MIN <= value <= ANSWER_MAX:
+            raise ValueError(
+                f"Câu trả lời {name} phải trong khoảng {ANSWER_MIN}-{ANSWER_MAX}."
+            )
+        answers[name] = value
+    return answers
