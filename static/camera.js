@@ -1,0 +1,111 @@
+/* Shared camera controller for the diary and the demo.
+   No ES modules in this codebase — exposes a global, matching window.FEATURE_CONFIG. */
+window.createCamera = function createCamera(ids, options) {
+  const opts = options || {};
+  const el = (id) => document.getElementById(id);
+  const show = (id) => el(id) && el(id).classList.remove('hidden');
+  const hide = (id) => el(id) && el(id).classList.add('hidden');
+
+  let stream = null;
+  let facing = 'user';
+  let blob = null;
+
+  function reset() {
+    blob = null;
+    hide(ids.canvas);
+    show(ids.video);
+    show(ids.controls);
+    hide(ids.confirmBar);
+  }
+
+  async function start() {
+    reset();
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: facing }, audio: false,
+      });
+      el(ids.video).srcObject = stream;
+      hide(ids.hint);
+      show(ids.video);
+    } catch (e) {
+      show(ids.hint);
+      if (opts.onError) opts.onError('Không mở được camera.');
+    }
+  }
+
+  function stop() {
+    if (stream) {
+      stream.getTracks().forEach((t) => t.stop());
+      stream = null;
+    }
+  }
+
+  async function flip() {
+    facing = facing === 'user' ? 'environment' : 'user';
+    stop();
+    await start();
+  }
+
+  function drawSquare(source, sw, sh, mirror) {
+    const size = Math.min(sw, sh);
+    const c = el(ids.canvas);
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (mirror) { ctx.translate(size, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(source, (sw - size) / 2, (sh - size) / 2, size, size, 0, 0, size, size);
+  }
+
+  function enterPreview() {
+    el(ids.canvas).classList.remove('hidden');
+    hide(ids.video);
+    hide(ids.controls);
+    show(ids.confirmBar);
+  }
+
+  function flash() {
+    const f = el(ids.flash);
+    if (!f) return;
+    f.classList.remove('fire');
+    void f.offsetWidth;
+    f.classList.add('fire');
+  }
+
+  function emit() {
+    el(ids.canvas).toBlob((b) => {
+      blob = b;
+      if (opts.onCapture) opts.onCapture(b);
+    }, 'image/jpeg', 0.9);
+  }
+
+  function captureFromVideo() {
+    const v = el(ids.video);
+    if (!v.videoWidth) {
+      if (opts.onError) opts.onError('Camera chưa sẵn sàng.');
+      return;
+    }
+    flash();
+    drawSquare(v, v.videoWidth, v.videoHeight, true);
+    emit();
+    enterPreview();
+  }
+
+  function captureFromFile(file) {
+    const img = new Image();
+    img.onload = () => {
+      drawSquare(img, img.naturalWidth, img.naturalHeight, false);
+      emit();
+      enterPreview();
+    };
+    img.onerror = () => {
+      if (opts.onError) opts.onError('Không đọc được ảnh.');
+    };
+    img.src = URL.createObjectURL(file);
+  }
+
+  return {
+    start, stop, flip, reset, captureFromVideo, captureFromFile,
+    getBlob: () => blob,
+  };
+};

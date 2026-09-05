@@ -7,9 +7,6 @@ const BANDS = {
 const EMOJI = { Happy: '😊', Neutral: '😐', Sad: '😟' };
 
 let userKey = '';
-let stream = null;
-let facing = 'user';
-let capturedBlob = null;
 let trendChart = null, breakdownChart = null;
 
 const $ = (id) => document.getElementById(id);
@@ -148,53 +145,25 @@ async function loadState() {
   renderState(payload);
 }
 
-/* ---------- camera ---------- */
-async function startCamera() {
-  resetCapture();
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false });
-    $('video').srcObject = stream;
-    hide('camHint'); show('video');
-  } catch (e) { show('camHint'); }
-}
-function stopCamera() { if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } }
-async function flipCamera() { facing = facing === 'user' ? 'environment' : 'user'; stopCamera(); await startCamera(); }
+/* ---------- camera (shared module) ---------- */
+const diaryCamera = window.createCamera(
+  {
+    video: 'video', hint: 'camHint', canvas: 'shot', controls: 'camControls',
+    confirmBar: 'confirmBar', flash: 'flash', fileInput: 'photo',
+  },
+  { onError: (msg) => { $('checkinErr').textContent = msg; } },
+);
+const startCamera = () => diaryCamera.start();
+const stopCamera = () => diaryCamera.stop();
+const resetCapture = () => diaryCamera.reset();
 
-function drawSquare(source, sw, sh, mirror) {
-  const size = Math.min(sw, sh);
-  const c = $('shot'); c.width = size; c.height = size;
-  const ctx = c.getContext('2d');
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (mirror) { ctx.translate(size, 0); ctx.scale(-1, 1); }
-  ctx.drawImage(source, (sw - size) / 2, (sh - size) / 2, size, size, 0, 0, size, size);
-}
-function enterPreview() { $('shot').classList.remove('hidden'); hide('video'); hide('camControls'); show('confirmBar'); }
-function resetCapture() { capturedBlob = null; hide('shot'); show('video'); show('camControls'); hide('confirmBar'); }
-function flash() { const f = $('flash'); f.classList.remove('fire'); void f.offsetWidth; f.classList.add('fire'); }
-
-function captureFromVideo() {
-  const v = $('video');
-  if (!v.videoWidth) { $('checkinErr').textContent = 'Camera chưa sẵn sàng.'; return; }
-  flash();
-  drawSquare(v, v.videoWidth, v.videoHeight, true);
-  $('shot').toBlob((b) => { capturedBlob = b; }, 'image/jpeg', 0.9);
-  enterPreview();
-}
-function captureFromFile(file) {
-  const img = new Image();
-  img.onload = () => {
-    drawSquare(img, img.naturalWidth, img.naturalHeight, false);
-    $('shot').toBlob((b) => { capturedBlob = b; }, 'image/jpeg', 0.9);
-    enterPreview();
-  };
-  img.src = URL.createObjectURL(file);
-}
 async function sendCheckin() {
-  if (!capturedBlob) return;
+  const blob = diaryCamera.getBlob();
+  if (!blob) return;
   $('checkinErr').textContent = '';
   $('sendBtn').disabled = true;
   const form = new FormData();
-  form.append('image', capturedBlob, 'checkin.jpg');
+  form.append('image', blob, 'checkin.jpg');
   try {
     const out = await api('/api/checkin', { method: 'POST', body: form });
     const pill = $('todayPill');
@@ -204,9 +173,9 @@ async function sendCheckin() {
     show('todayPill');
     setCountdownDays(out.days_until_survey);
     renderAnalysis(out.summary);
-    resetCapture();
+    diaryCamera.reset();
     if (out.state === 'SURVEY_READY') goToSurvey(out.summary, true);
-  } catch (e) { $('checkinErr').textContent = e.message; resetCapture(); }
+  } catch (e) { $('checkinErr').textContent = e.message; diaryCamera.reset(); }
   finally { $('sendBtn').disabled = false; }
 }
 
@@ -231,11 +200,11 @@ $('logoutBtn').addEventListener('click', async () => {
 });
 
 /* ---------- camera controls ---------- */
-$('shutterBtn').addEventListener('click', captureFromVideo);
-$('flipBtn').addEventListener('click', flipCamera);
+$('shutterBtn').addEventListener('click', () => diaryCamera.captureFromVideo());
+$('flipBtn').addEventListener('click', () => diaryCamera.flip());
 $('galleryBtn').addEventListener('click', () => $('photo').click());
-$('photo').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) captureFromFile(f); });
-$('retakeBtn').addEventListener('click', resetCapture);
+$('photo').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) diaryCamera.captureFromFile(f); });
+$('retakeBtn').addEventListener('click', () => diaryCamera.reset());
 $('sendBtn').addEventListener('click', sendCheckin);
 
 /* ---------- epic stress-level reveal ----------
