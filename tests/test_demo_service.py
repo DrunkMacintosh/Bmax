@@ -130,6 +130,16 @@ def test_build_demo_result_uses_model_prediction():
     out = _result_for("good")
     assert out["stress"]["label"] == "Stress level 1"
     assert out["stress"]["confidence"] == 70.0
+    # Pin the real (color, icon, analysis) values from rules.survey_analysis
+    # for "Stress level 1" so a reordered unpack in build_demo_result (e.g.
+    # `icon, color, analysis = survey_analysis(...)`) fails this test instead
+    # of silently swapping color/icon while keeping the dict's key set intact.
+    assert out["stress"]["color"] == "yellow"
+    assert out["stress"]["icon"] == "🙂"
+    assert out["stress"]["analysis"] == (
+        "Mô hình khảo sát ghi nhận một số dấu hiệu căng thẳng. Bạn nên điều "
+        "chỉnh nhịp học và nghỉ ngơi sớm để tránh tăng áp lực."
+    )
 
 
 def test_build_demo_result_representative_follows_route():
