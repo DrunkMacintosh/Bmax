@@ -196,9 +196,31 @@ function ensureChart() {
   return demoChart;
 }
 
+// Holds a teardown for whichever animateMonth() run currently owns the
+// interval + skip listener, so a new run can retire the old one before
+// touching the shared chart. Deliberately NOT a resolver: cancelling a run
+// must never resolve its promise (see animateMonth for why).
+let activeFillTeardown = null;
+
 function animateMonth() {
+  // Re-entrancy guard: if a previous run is still in flight, tear down its
+  // timer and skip listener before starting a new one. We call teardown
+  // only — never the old run's resolve — so the old run's promise is left
+  // permanently pending. That means its `.then(() => goToStep(5))` (set up
+  // by whichever STEPS[4].enter call started it) simply never fires; it
+  // cannot fire late and cause a double advance. Only the new run's promise
+  // will ever resolve, and it drives its own single goToStep(5).
+  if (activeFillTeardown) {
+    activeFillTeardown();
+    activeFillTeardown = null;
+  }
+
   const chart = ensureChart();
   const days = window.DEMO_SCENARIOS[state.route];
+  // Reassigning (not mutating) both arrays is the entire dynamic state of
+  // this chart — dataset styling and scale options are static config set
+  // once in ensureChart() and never touched per-run — so this is a
+  // sufficient full reset before every run, including replays.
   chart.data.labels = [];
   chart.data.datasets[0].data = [];
   chart.update();
@@ -215,20 +237,28 @@ function animateMonth() {
   return new Promise((resolve) => {
     let i = 0;
     const stepMs = 3500 / days.length;
+    let timer = null;
+
+    const teardown = () => {
+      clearInterval(timer);
+      $('demoSkipFill').removeEventListener('click', finish);
+    };
 
     const finish = () => {
-      clearInterval(timer);
+      teardown();
+      activeFillTeardown = null;
       // Draw whatever is left, so a skip lands on the same final chart.
       for (; i < days.length; i += 1) {
         chart.data.labels.push(days[i].entry_date.slice(5));
         chart.data.datasets[0].data.push(SCORE_FOR_LABEL[days[i].label]);
       }
       chart.update();
-      $('demoSkipFill').removeEventListener('click', finish);
       resolve();
     };
 
-    const timer = setInterval(() => {
+    activeFillTeardown = teardown;
+
+    timer = setInterval(() => {
       const d = days[i];
       chart.data.labels.push(d.entry_date.slice(5));
       chart.data.datasets[0].data.push(SCORE_FOR_LABEL[d.label]);
