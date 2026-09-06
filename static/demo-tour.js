@@ -25,6 +25,7 @@
     day1: null,         // {entry_date, label} — the judge's real first photo
     day30: null,        // the judge's real last photo
     phase: 'idle',
+    busy: false,        // true while the month replays; photos are refused
   };
 
   /* ------------------------------------------------------------------ *
@@ -259,7 +260,11 @@
       return !!bar && !bar.classList.contains('hidden');
     };
 
-    var promise = say(shutterCopy);
+    // Read the state we are walking into, don't assume it. The judge may have
+    // already pressed the shutter during an earlier explanatory step — the
+    // spotlight leaves the camera controls live — in which case a preview is
+    // already frozen and telling them to "press the shutter" is wrong.
+    var promise = say(previewShowing() ? confirmCopy : shutterCopy);
 
     // The app swaps the controls for the confirm bar with a class change, so
     // watch that rather than binding to the buttons (which the gallery and
@@ -358,13 +363,21 @@
   }
 
   async function handleCheckin(options) {
+    if (state.busy) {
+      throw new Error('Đang mô phỏng 28 ngày, vui lòng đợi trong giây lát.');
+    }
     var pred = await classify(options.body);
-    var slot = state.day1 ? 'day30' : 'day1';
-    var entry = {
+
+    // Which day a photo belongs to is decided by where the journey actually
+    // is, never by how many photos have been taken. A judge who photographs
+    // themselves twice before the month runs is simply retaking day 1 — under
+    // a count-based rule that second photo would silently consume day 30 and
+    // leave the journey unable to reach thirty days.
+    var slot = (state.phase === 'day1' || state.phase === 'month') ? 'day1' : 'day30';
+    state[slot] = {
       entry_date: slot === 'day1' ? isoOffset(-29) : isoOffset(0),
       label: pred.label,
     };
-    state[slot] = entry;
     if (slot === 'day30') state.phase = 'survey';
 
     var entries = entriesSoFar();
@@ -409,22 +422,60 @@
 
   /* Push the simulated days onto the chart one at a time while the app's own
      countdown ticks toward zero, so a month visibly passes in a few seconds. */
+  /* Replay the month as a sequence of check-ins rather than a line being drawn.
+     Each tick is one simulated evening: the day's emotion appears in the pill
+     the way the judge's own photo did, the days-logged count rises, the mood
+     chart gains a point, the breakdown ring grows, and the countdown falls.
+     Seeing all five move together is what makes it read as "someone used this
+     every day for a month" instead of "a chart is loading". */
+  async function replayOneDay(view, day, index) {
+    if (view.chart) {
+      view.chart.data.labels.push(day.entry_date.slice(5));
+      view.chart.data.datasets[0].data.push(day.mood_score);
+      view.chart.update('none');
+    }
+
+    view.counts[day.label] += 1;
+    if (view.donut) {
+      view.donut.data.datasets[0].data =
+        [view.counts.Happy, view.counts.Neutral, view.counts.Sad];
+      view.donut.update('none');
+    }
+
+    view.logged += 1;
+    if (el('statDays')) el('statDays').textContent = view.logged;
+
+    var pill = el('todayPill');
+    if (pill) {
+      var em = document.createElement('span');
+      em.className = 'em';
+      em.textContent = (typeof EMOJI !== 'undefined' ? EMOJI[day.label] : '');
+      pill.replaceChildren(em, ' Ngày ' + (index + 2) + ': ' + day.label);
+      pill.classList.remove('hidden');
+      if (!reduceMotion && typeof replay === 'function') replay(pill, 'demo-day-tick');
+    }
+
+    if (typeof setCountdownDays === 'function') {
+      setCountdownDays(Math.max(0, 30 - view.logged));
+    }
+  }
+
   async function runMonth() {
     state.phase = 'month';
-    // diary.js declares `trendChart` with `let`, so it lives in the shared
-    // global lexical scope, not on `window` — reference it by bare name.
-    var chart = (typeof trendChart !== 'undefined') ? trendChart : null;
-    var perDay = reduceMotion ? 0 : 90;
+    state.busy = true;                       // photos are refused while this runs
+    // diary.js declares these with `let`, so they live in the shared global
+    // lexical scope, not on `window` — reference them by bare name.
+    var view = {
+      chart: (typeof trendChart !== 'undefined') ? trendChart : null,
+      donut: (typeof breakdownChart !== 'undefined') ? breakdownChart : null,
+      counts: { Happy: 0, Neutral: 0, Sad: 0 },
+      logged: state.day1 ? 1 : 0,
+    };
+    if (state.day1) view.counts[state.day1.label] += 1;
 
+    var perDay = reduceMotion ? 0 : 140;
     for (var i = 0; i < state.month.length; i++) {
-      var day = state.month[i];
-      if (chart) {
-        chart.data.labels.push(day.entry_date.slice(5));
-        chart.data.datasets[0].data.push(day.mood_score);
-        chart.update('none');
-      }
-      var left = Math.max(0, 30 - (1 + i + 1));
-      if (typeof setCountdownDays === 'function') setCountdownDays(left);
+      await replayOneDay(view, state.month[i], i);
       if (perDay) await sleep(perDay);
     }
 
@@ -433,6 +484,8 @@
     var summary = await summaryFor(entriesSoFar());
     if (typeof renderAnalysis === 'function') renderAnalysis(summary);
     if (typeof setCountdownDays === 'function') setCountdownDays(daysLeft());
+    state.phase = 'day30';
+    state.busy = false;
   }
 
   /* ------------------------------------------------------------------ *
@@ -526,6 +579,7 @@
       state.today = month.today;
       state.day1 = null;
       state.day30 = null;
+      state.busy = false;
       state.phase = 'day1';
 
       window.demoTour.active = true;
@@ -544,6 +598,7 @@
   function exit() {
     window.demoTour.active = false;
     state.phase = 'idle';
+    state.busy = false;
     state.day1 = null;
     state.day30 = null;
     hideBubble();

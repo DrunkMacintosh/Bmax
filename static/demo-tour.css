@@ -198,3 +198,15 @@
   .tour-ring::after, .tour-hint::before { animation: none; }
   .demo-cta:hover, .tour-next:hover { transform: none; }
 }
+
+/* One simulated evening landing: the day's emotion pops into the same pill
+   the judge's own photo used, so the month reads as repeated check-ins. */
+.demo-day-tick { animation: demoDayTick 320ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes demoDayTick {
+  0%   { transform: translateY(4px) scale(.94); opacity: .35; }
+  60%  { transform: translateY(0) scale(1.04); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo-day-tick { animation: none; }
+}
