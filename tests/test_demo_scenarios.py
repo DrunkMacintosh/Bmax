@@ -4,8 +4,11 @@ import pytest
 
 import demo_scenarios as ds
 import diary_logic as dl
+from stress import FEATURE_CONFIG
 
 TODAY = date(2026, 9, 5)
+
+FIELD_RANGE = {item["name"]: (item["min"], item["max"]) for item in FEATURE_CONFIG}
 
 
 def test_each_route_produces_28_entries():
@@ -46,6 +49,21 @@ def test_build_answers_returns_20_in_range():
         answers = ds.build_answers(route)
         assert sorted(answers) == sorted(f"q{i}" for i in range(1, 21))
         assert all(0 <= v <= 5 for v in answers.values())
+
+
+def test_build_answers_respects_each_fields_own_range():
+    """FEATURE_CONFIG does not give every field the same range (q2 caps at 4,
+    not 5). build_answers must clamp into each field's own min/max, not a
+    blanket 0-5 -- otherwise a route can emit a value the field cannot hold
+    and the rendered slider silently disagrees with the stored answer."""
+    for route in ds.ROUTE_MIX:
+        answers = ds.build_answers(route)
+        for name, value in answers.items():
+            field_min, field_max = FIELD_RANGE[name]
+            assert field_min <= value <= field_max, (
+                f"route={route!r} {name}={value} outside its own range "
+                f"[{field_min}, {field_max}]"
+            )
 
 
 @pytest.mark.parametrize("route,photos,expected_band", [

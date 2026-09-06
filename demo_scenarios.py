@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import diary_logic as dl
+from stress import FEATURE_CONFIG
 
 SYNTHETIC_DAYS = 28
 JOURNEY_DAYS = 30
@@ -20,11 +21,10 @@ ROUTE_MIX: dict[str, tuple[int, int]] = {
     "mixed": (14, 14),
 }
 
-# route -> (low, high) survey answer values; alternated across the 20 questions
-ROUTE_ANSWER_RANGE: dict[str, tuple[int, int]] = {
-    "good": (0, 1),
-    "hard": (4, 5),
-    "mixed": (2, 3),
+# Survey field name -> (min, max), read once from the live feature config so
+# build_answers never invents a value a field cannot actually hold.
+_FIELD_RANGE: dict[str, tuple[int, int]] = {
+    item["name"]: (item["min"], item["max"]) for item in FEATURE_CONFIG
 }
 
 _LABEL_FOR_SCORE = {1: "Happy", 0: "Neutral", -1: "Sad"}
@@ -74,9 +74,35 @@ def build_entries(route: str, today: date) -> list[dict]:
     ]
 
 
+def _route_bounds(route: str, field_min: int, field_max: int) -> tuple[int, int]:
+    """The (low, high) pair a route wants for one field, positioned relative
+    to that field's own min/max so the result never exceeds what the field
+    can hold. "good" sits at the low end, "hard" at the high end, "mixed" in
+    the middle -- matching the historical 0-5 constants (0,1) / (4,5) / (2,3)
+    for every field that actually spans 0-5, and shrinking gracefully for a
+    field like q2 (min=0, max=4) that does not."""
+    if route == "good":
+        low = field_min
+        high = min(field_min + 1, field_max)
+    elif route == "hard":
+        high = field_max
+        low = max(field_max - 1, field_min)
+    else:  # "mixed"
+        mid = (field_min + field_max) // 2
+        low = mid
+        high = min(mid + 1, field_max)
+    return low, high
+
+
 def build_answers(route: str) -> dict[str, int]:
     """Survey answers consistent with the chosen route, alternated so the
-    auto-fill animation looks hand-entered rather than a flat line."""
+    auto-fill animation looks hand-entered rather than a flat line. Each
+    answer is clamped to its own field's min/max (they are not all 0-5)."""
     _require_route(route)
-    low, high = ROUTE_ANSWER_RANGE[route]
-    return {f"q{i}": (low if i % 2 else high) for i in range(1, 21)}
+    answers: dict[str, int] = {}
+    for i in range(1, 21):
+        name = f"q{i}"
+        field_min, field_max = _FIELD_RANGE[name]
+        low, high = _route_bounds(route, field_min, field_max)
+        answers[name] = low if i % 2 else high
+    return answers
