@@ -20,7 +20,7 @@ const STEPS = [
         + 'mô hình AI nhận diện cảm xúc, và sau 30 ngày một bài khảo sát sẽ mở khóa để '
         + 'đưa ra kết quả tổng hợp. Bản demo này giúp bạn trải nghiệm toàn bộ hành trình '
         + 'trong vài phút.',
-    enter: () => {},
+    // No enter: purely informational step. Next click auto-advances (see handler below).
   },
   {
     title: 'Ngày 1 — chụp ảnh đầu tiên',
@@ -31,7 +31,7 @@ const STEPS = [
   {
     title: 'Kết quả ngày 1',
     body: '', // filled at runtime by showPhotoResult
-    enter: () => {},
+    // No enter: purely informational step. Next click auto-advances (see handler below).
   },
   {
     title: 'Chọn kịch bản tháng',
@@ -54,7 +54,15 @@ function goToStep(index) {
 $('demoModalNext').addEventListener('click', () => {
   hide('demoModal');
   const step = STEPS[state.stepIndex];
-  if (step && step.enter) step.enter();
+  // Convention: a step with no `enter` is purely informational, so Next just
+  // advances to the following step. A step with `enter` performs an action
+  // (e.g. opening the camera or the route picker) and is responsible for
+  // advancing the flow itself once that action completes.
+  if (step && step.enter) {
+    step.enter();
+  } else if (step) {
+    goToStep(state.stepIndex + 1);
+  }
 });
 
 /* ---------- photo capture ---------- */
