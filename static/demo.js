@@ -39,6 +39,18 @@ const STEPS = [
         + 'MAXA sẽ mô phỏng 28 ngày ở giữa cho bạn.',
     enter: () => show('routePicker'),
   },
+  {
+    title: 'Mô phỏng 28 ngày',
+    body: 'MAXA đang mô phỏng 28 ngày ghi nhật ký ở giữa, dựa trên kịch bản bạn đã chọn. '
+        + 'Trong ứng dụng thật, đây sẽ là 28 tấm ảnh bạn tự chụp mỗi ngày.',
+    enter: () => { show('demoChartPanel'); animateMonth().then(() => goToStep(5)); },
+  },
+  {
+    title: 'Ngày 30 — tấm ảnh cuối cùng',
+    body: 'Ngày cuối của hành trình lại là bạn. Hãy chụp thêm một tấm ảnh nữa — '
+        + 'mô hình sẽ chạy lần thứ hai.',
+    enter: () => startPhoto('day30'),
+  },
 ];
 
 function goToStep(index) {
@@ -121,6 +133,11 @@ function onPhotoDone(slot, data) {
     STEPS[2].body = `Mô hình nhận diện: ${data.label} (${data.confidence}%). `
       + 'Lưu ý: chỉ nhãn cảm xúc được lưu lại — tấm ảnh không bao giờ được lưu.';
     goToStep(2);
+    return;
+  }
+  if (slot === 'day30') {
+    state.entries = buildEntries();
+    goToStep(6);
   }
 }
 
@@ -145,3 +162,81 @@ document.querySelectorAll('.demo-route').forEach((btn) => {
 });
 
 goToStep(0);
+
+/* ---------- animated month fill ---------- */
+const SCORE_FOR_LABEL = { Happy: 1, Neutral: 0, Sad: -1 };
+let demoChart = null;
+
+function buildEntries() {
+  // 28 simulated days, then the judge's two real photos as days 29 and 30.
+  const simulated = window.DEMO_SCENARIOS[state.route].map((e) => ({
+    entry_date: e.entry_date, label: e.label,
+  }));
+  const today = new Date(window.DEMO_TODAY + 'T00:00:00Z');
+  const dayBefore = new Date(today.getTime() - 86400000);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  return simulated.concat([
+    { entry_date: iso(dayBefore), label: state.day1.label },
+    { entry_date: iso(today), label: state.day30 ? state.day30.label : 'Neutral' },
+  ]);
+}
+
+function ensureChart() {
+  if (demoChart) return demoChart;
+  demoChart = new Chart($('demoChart').getContext('2d'), {
+    type: 'line',
+    data: { labels: [], datasets: [{ data: [], borderColor: '#f5c451', tension: 0.35 }] },
+    options: {
+      animation: false,
+      scales: { y: { min: -1.2, max: 1.2, ticks: { color: '#a89a83' } },
+                x: { ticks: { color: '#a89a83', maxTicksLimit: 6 } } },
+      plugins: { legend: { display: false } },
+    },
+  });
+  return demoChart;
+}
+
+function animateMonth() {
+  const chart = ensureChart();
+  const days = window.DEMO_SCENARIOS[state.route];
+  chart.data.labels = [];
+  chart.data.datasets[0].data = [];
+  chart.update();
+
+  if (reduceMotion) {
+    days.forEach((d) => {
+      chart.data.labels.push(d.entry_date.slice(5));
+      chart.data.datasets[0].data.push(SCORE_FOR_LABEL[d.label]);
+    });
+    chart.update();
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    let i = 0;
+    const stepMs = 3500 / days.length;
+
+    const finish = () => {
+      clearInterval(timer);
+      // Draw whatever is left, so a skip lands on the same final chart.
+      for (; i < days.length; i += 1) {
+        chart.data.labels.push(days[i].entry_date.slice(5));
+        chart.data.datasets[0].data.push(SCORE_FOR_LABEL[days[i].label]);
+      }
+      chart.update();
+      $('demoSkipFill').removeEventListener('click', finish);
+      resolve();
+    };
+
+    const timer = setInterval(() => {
+      const d = days[i];
+      chart.data.labels.push(d.entry_date.slice(5));
+      chart.data.datasets[0].data.push(SCORE_FOR_LABEL[d.label]);
+      chart.update();
+      i += 1;
+      if (i >= days.length) finish();
+    }, stepMs);
+
+    $('demoSkipFill').addEventListener('click', finish);
+  });
+}

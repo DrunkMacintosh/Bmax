@@ -120,6 +120,17 @@
 
 .err { color: #ff9d7a; font-size: 13px; margin-top: 11px; min-height: 17px; }
 
+.demo-skip {
+  margin-top: 0.75rem;
+  background: none;
+  border: 1px solid #3a322a;
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.9rem;
+  color: #a89a83;
+  cursor: pointer;
+}
+.demo-skip:hover, .demo-skip:focus-visible { color: #f5c451; border-color: #f5c451; }
+
 @media (prefers-reduced-motion: reduce) {
   .demo-route { transition: none; }
   .flash.fire { animation: none; }
