@@ -93,13 +93,24 @@ async function sendPhoto() {
   try {
     const resp = await fetch('/predict_emotion', { method: 'POST', body: form });
     const data = await resp.json();
-    if (!data.ok) throw new Error(data.message || 'Không nhận diện được cảm xúc.');
+    if (!data.ok) {
+      // Server-supplied message is already Vietnamese — mark it so the catch
+      // block below knows it is safe to show verbatim.
+      const appErr = new Error(data.message || 'Không nhận diện được cảm xúc.');
+      appErr.isAppError = true;
+      throw appErr;
+    }
     state[pendingSlot] = { label: data.label, confidence: data.confidence };
     camera.stop();
     hide('demoCamera');
     onPhotoDone(pendingSlot, data);
   } catch (e) {
-    $('demoErr').textContent = e.message;
+    // Only a marked application error carries a Vietnamese, user-safe
+    // message. Anything else (network failure, non-JSON response, etc.) is
+    // a raw runtime/browser error and is very likely in English — never
+    // show that to the judge. Keep it in the console for debugging.
+    console.error(e);
+    $('demoErr').textContent = e.isAppError ? e.message : 'Đã xảy ra lỗi, vui lòng thử lại.';
   } finally {
     $('demoSend').disabled = false;
   }
