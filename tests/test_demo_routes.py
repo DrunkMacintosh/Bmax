@@ -57,10 +57,6 @@ def _payload(route="good"):
     return {"entries": entries, "answers": ds.build_answers(route)}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="templates/demo.html is created in Task 6; remove this marker then",
-)
 def test_demo_page_renders():
     resp = _client().get("/demo")
     assert resp.status_code == 200

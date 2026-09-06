@@ -1,0 +1,69 @@
+/* Tutorial modal + demo layout. Inherits palette from style.css. */
+/* Generic hide utility: demo.html and camera.js (shared with diary.html) toggle
+   this class on elements (e.g. #demoShot, #demoHint, #demoPhoto, #demoConfirm)
+   that are not also .demo-modal or .demo-panel. */
+.hidden { display: none; }
+
+.demo-modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 10, 8, 0.78);
+  z-index: 60;
+  padding: 1.25rem;
+}
+.demo-modal.hidden { display: none; }
+
+.demo-modal-card {
+  max-width: 30rem;
+  width: 100%;
+  background: #1a1613;
+  border: 1px solid #3a322a;
+  border-radius: 1rem;
+  padding: 1.75rem;
+  box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.5);
+}
+
+.demo-step {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f5c451;
+}
+
+.demo-modal-card h2 { margin: 0 0 0.75rem; font-size: 1.4rem; }
+.demo-modal-card p { line-height: 1.6; color: #d9cfc2; }
+
+.demo-main { max-width: 44rem; margin: 0 auto; padding: 1.5rem; }
+.demo-panel { margin-bottom: 1.5rem; }
+.demo-panel.hidden { display: none; }
+
+.demo-routes { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.demo-route {
+  flex: 1 1 8rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid #3a322a;
+  background: #211c18;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+.demo-route:hover, .demo-route:focus-visible {
+  border-color: #f5c451;
+  transform: translateY(-2px);
+}
+
+.demo-samples { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+.demo-samples img {
+  width: 4rem; height: 4rem; object-fit: cover;
+  border-radius: 0.5rem; border: 2px solid transparent; cursor: pointer;
+}
+.demo-samples img:hover, .demo-samples img:focus-visible { border-color: #f5c451; }
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-route { transition: none; }
+}

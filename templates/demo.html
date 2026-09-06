@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MAXA · Bản demo</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"
+          integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4"
+          crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='demo.css', v='1') }}" />
+</head>
+<body>
+  <!-- Tutorial modal: gates every step -->
+  <div id="demoModal" class="demo-modal hidden" role="dialog" aria-modal="true"
+       aria-labelledby="demoModalTitle">
+    <div class="demo-modal-card">
+      <p class="demo-step" id="demoStep"></p>
+      <h2 id="demoModalTitle"></h2>
+      <div id="demoModalBody"></div>
+      <button id="demoModalNext" class="btn-primary" type="button">Tiếp tục</button>
+    </div>
+  </div>
+
+  <main class="demo-main">
+    <section id="routePicker" class="demo-panel hidden">
+      <h3>Chọn kịch bản tháng</h3>
+      <div class="demo-routes">
+        <button class="demo-route" data-route="good" type="button">Tháng tốt</button>
+        <button class="demo-route" data-route="hard" type="button">Tháng khó khăn</button>
+        <button class="demo-route" data-route="mixed" type="button">Tháng hỗn hợp</button>
+      </div>
+    </section>
+
+    <section id="demoCamera" class="demo-panel hidden">
+      <div class="cam-wrap">
+        <video id="demoVideo" autoplay playsinline muted></video>
+        <canvas id="demoShot" class="hidden"></canvas>
+        <div id="demoFlash" class="flash"></div>
+        <p id="demoHint" class="hidden">Không mở được camera. Hãy chọn một ảnh mẫu bên dưới.</p>
+      </div>
+      <div id="demoControls" class="cam-controls">
+        <button id="demoShutter" type="button">Chụp</button>
+        <button id="demoFlip" type="button">Đổi camera</button>
+        <button id="demoGallery" type="button">Chọn ảnh</button>
+        <input id="demoPhoto" type="file" accept="image/*" class="hidden" />
+      </div>
+      <div id="samplePicker" class="demo-samples"></div>
+      <div id="demoConfirm" class="hidden">
+        <button id="demoRetake" type="button">Chụp lại</button>
+        <button id="demoSend" class="btn-primary" type="button">Dùng ảnh này</button>
+      </div>
+      <p id="demoErr" class="err"></p>
+    </section>
+
+    <section id="demoChartPanel" class="demo-panel hidden">
+      <canvas id="demoChart"></canvas>
+    </section>
+
+    <section id="demoSurvey" class="demo-panel hidden"></section>
+
+    <section id="demoVerdict" class="demo-panel hidden">
+      <div id="demoVerdictBody"></div>
+      <button id="demoRestart" class="btn-primary" type="button">Thử kịch bản khác</button>
+    </section>
+  </main>
+
+  <script>
+    window.FEATURE_CONFIG = {{ feature_config|tojson }};
+    window.DEMO_SCENARIOS = {{ scenarios|tojson }};
+    window.DEMO_ANSWERS = {{ scenario_answers|tojson }};
+    window.DEMO_TODAY = {{ today|tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='camera.js', v='1') }}"></script>
+  <script src="{{ url_for('static', filename='demo.js', v='1') }}"></script>
+</body>
+</html>
