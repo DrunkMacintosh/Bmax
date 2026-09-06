@@ -119,7 +119,12 @@ function fillVerdict(result) {
   $('verdictRecs').replaceChildren(...(c.recommendations || []).map((r) => {
     const li = document.createElement('li'); li.textContent = r; return li;
   }));
-  $('rStress').textContent = result.stress.label;
+  // survey_analysis supplies a face per stress level; show it beside the label
+  // so the card matches the reveal the judge just watched.
+  const face = document.createElement('span');
+  face.className = 'v-face';
+  face.textContent = result.stress.icon || '';
+  $('rStress').replaceChildren(face, result.stress.label);
   $('rRep').textContent = `${EMOJI[result.representative]} ${result.representative}`;
   $('rStressAnalysis').textContent = result.stress.analysis || '';
   document.querySelectorAll('.rule-table td.active').forEach((td) => td.classList.remove('active'));
@@ -215,6 +220,8 @@ $('sendBtn').addEventListener('click', sendCheckin);
    shockwave + particle burst and erupts the stress level full-screen before
    docking into the existing verdict pane. Never alters verdict data. */
 const RF_COLORS = { emerald: '#6fe0b0', green: '#6fe0b0', yellow: '#f5c451', orange: '#f5b53f', red: '#fb7a8e', gray: '#a89a83' };
+// Fallback faces by severity, for the case where combine_rule returns no emoji.
+const LEVEL_FACE = { emerald: '😊', green: '😊', yellow: '🙂', orange: '😐', red: '😟', gray: '😐' };
 const rfReduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rfEaseOut = (t) => 1 - Math.pow(1 - t, 3);
 function rfHexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; }
@@ -285,6 +292,13 @@ async function revealAndShowResult(resultPromise) {
   $('rfSub').textContent = c.meaning || '';
   $('rfAnalyze').style.opacity = '0';
   const hero = $('rfHero');
+
+  // Give the verdict a face. combine_rule already carries one per level; the
+  // colour keys the idle animation, so a settled result breathes and a
+  // worrying one trembles.
+  $('rfEmoji').textContent = c.emoji || LEVEL_FACE[c.color] || '😐';
+  hero.dataset.level = c.color || '';
+  hero.style.setProperty('--rf-solid', rfHexA(color, 0.55));
 
   if (rfReduce) {
     hero.style.transform = 'scale(1)'; hero.style.transition = 'opacity .3s';

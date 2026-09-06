@@ -280,7 +280,40 @@
       line-height: .86; color: #fff; text-shadow: 0 14px 64px rgba(245,181,63,.45), 0 6px 26px rgba(0,0,0,.5); }
     .rf-sub { font-family: var(--font-display); font-style: italic; font-weight: 500;
       font-size: clamp(1.1rem, 3.4vw, 1.9rem); margin-top: 12px; color: var(--ink); }
-    @media (prefers-reduced-motion: reduce) { .rf-ring { animation: none; } }
+
+    /* The verdict's face. Its motion carries the severity as much as the
+       glyph does: a settled level breathes, a worrying one trembles — so the
+       result reads before the words are. --rf-solid is the level's colour. */
+    .rf-emoji { display: block; line-height: 1; margin-bottom: 14px;
+      font-size: clamp(3.2rem, 10vw, 6rem);
+      filter: drop-shadow(0 12px 34px var(--rf-solid, rgba(245,181,63,.55)))
+              drop-shadow(0 0 60px var(--rf, rgba(245,181,63,.42))); }
+
+    .rf-hero[data-level="emerald"] .rf-emoji,
+    .rf-hero[data-level="green"]   .rf-emoji { animation: rfBreathe 3s ease-in-out infinite; }
+    .rf-hero[data-level="yellow"]  .rf-emoji { animation: rfPulse 2.1s ease-in-out infinite; }
+    .rf-hero[data-level="orange"]  .rf-emoji { animation: rfSway 2.3s ease-in-out infinite; }
+    .rf-hero[data-level="red"]     .rf-emoji { animation: rfTremor .85s ease-in-out infinite; }
+
+    @keyframes rfBreathe { 0%,100% { transform: translateY(0) scale(1); }
+                           50%     { transform: translateY(-7px) scale(1.03); } }
+    @keyframes rfPulse   { 0%,100% { transform: scale(1); }
+                           50%     { transform: scale(1.07); } }
+    @keyframes rfSway    { 0%,100% { transform: rotate(-4deg); }
+                           50%     { transform: rotate(4deg); } }
+    @keyframes rfTremor  { 0%,100% { transform: translateX(0) rotate(0); }
+                           20%     { transform: translateX(-4px) rotate(-3deg); }
+                           40%     { transform: translateX(4px) rotate(3deg); }
+                           60%     { transform: translateX(-3px) rotate(-2deg); }
+                           80%     { transform: translateX(3px) rotate(2deg); } }
+
+    /* The stress line on the verdict card carries the same face. */
+    .v-face { font-style: normal; margin-right: .35em; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .rf-ring { animation: none; }
+      .rf-emoji { animation: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -479,6 +512,7 @@
       <div class="rf-atxt">Đang phân tích…</div>
     </div>
     <div class="rf-hero" id="rfHero">
+      <div class="rf-emoji" id="rfEmoji" aria-hidden="true"></div>
       <div class="rf-cap">Mức cảnh báo chung</div>
       <div class="rf-level" id="rfLevel">—</div>
       <div class="rf-sub" id="rfSub"></div>
@@ -487,7 +521,7 @@
 
   <script>window.FEATURE_CONFIG = {{ feature_config|tojson if feature_config else '[]' }};</script>
   <script src="{{ url_for('static', filename='camera.js', v='1') }}"></script>
-  <script src="{{ url_for('static', filename='diary.js', v='8') }}"></script>
+  <script src="{{ url_for('static', filename='diary.js', v='9') }}"></script>
   <!-- Loads after diary.js: the tour drives the app's own functions. -->
   <script src="{{ url_for('static', filename='demo-tour.js', v='1') }}"></script>
 </body>
