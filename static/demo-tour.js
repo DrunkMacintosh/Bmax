@@ -78,6 +78,18 @@
     skip.addEventListener('click', exit);
     window.addEventListener('resize', reposition);
     window.addEventListener('scroll', reposition, true);
+
+    // The app shows and hides panes by toggling classes. Without watching for
+    // that, the spotlight keeps the geometry of a target that has since moved
+    // or disappeared, and ends up framing whatever took its place.
+    var pending = false;
+    var stage = el('stageWrap') || document.body;
+    new MutationObserver(function () {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(function () { pending = false; reposition(); });
+    }).observe(stage, { attributes: true, attributeFilter: ['class', 'style'], subtree: true });
+
     return ui;
   }
 
@@ -180,20 +192,33 @@
 
   /* Show one coach mark. Resolves when the judge advances — either by pressing
      "Tiếp tục", or by doing the thing the step asked for (`await` mode). */
+  /* Paint the bubble's contents and move the spotlight. Split out from say()
+     so a step already on screen can re-aim without resolving its promise —
+     which is how the photo step follows the judge from shutter to confirm. */
+  function renderMark(opts) {
+    ui.step.textContent = opts.step || '';
+    ui.title.textContent = opts.title || '';
+    ui.body.textContent = opts.body || '';
+    if (opts.hint) { ui.hint.textContent = opts.hint; ui.hint.hidden = false; }
+    else { ui.hint.hidden = true; }
+    ui.bubble.classList.toggle('awaiting', !!opts.await);
+    if (opts.dots) renderDots(opts.dots[0], opts.dots[1]);
+    else ui.dots.replaceChildren();
+    current.target = opts.target;
+    current.side = opts.side;
+    reposition();
+  }
+
+  function updateMark(opts) {
+    if (!current) return;
+    renderMark(opts);
+  }
+
   function say(opts) {
     buildOverlay();
     return new Promise(function (resolve) {
       current = { target: opts.target, side: opts.side, resolve: null };
-      ui.step.textContent = opts.step || '';
-      ui.title.textContent = opts.title || '';
-      ui.body.textContent = opts.body || '';
-      if (opts.hint) { ui.hint.textContent = opts.hint; ui.hint.hidden = false; }
-      else { ui.hint.hidden = true; }
-      ui.bubble.classList.toggle('awaiting', !!opts.await);
-      if (opts.dots) renderDots(opts.dots[0], opts.dots[1]);
-      else ui.dots.replaceChildren();
-
-      reposition();
+      renderMark(opts);
 
       var done = function () {
         if (current) current.resolve = null;
@@ -209,6 +234,47 @@
     var fn = awaiting;
     awaiting = null;
     if (fn) fn();
+  }
+
+  /* Taking a photo is two presses, not one: the shutter freezes a preview, and
+     only "Ghi nhật ký hôm nay" submits it. Narrating just the shutter leaves
+     the judge stranded at a preview wondering why nothing happened, so the
+     coach mark follows them across both presses — and back again if they retake. */
+  function awaitPhoto(base) {
+    var shutterCopy = {
+      step: base.step, dots: base.dots, target: 'shutterBtn', side: 'left',
+      title: base.title, body: base.body,
+      hint: 'Đang chờ bạn chụp ảnh…', await: true,
+    };
+    var confirmCopy = {
+      step: base.step, dots: base.dots, target: 'sendBtn', side: 'left',
+      title: 'Xác nhận tấm ảnh',
+      body: 'Ảnh đã chụp xong. Bấm “Ghi nhật ký hôm nay” để mô hình AI phân tích '
+          + 'và ghi lại ngày này — hoặc “Chụp lại” nếu bạn muốn thử tấm khác.',
+      hint: 'Đang chờ bạn xác nhận…', await: true,
+    };
+
+    var previewShowing = function () {
+      var bar = el('confirmBar');
+      return !!bar && !bar.classList.contains('hidden');
+    };
+
+    var promise = say(shutterCopy);
+
+    // The app swaps the controls for the confirm bar with a class change, so
+    // watch that rather than binding to the buttons (which the gallery and
+    // sample paths also drive).
+    var sync = function () {
+      if (!current || awaiting === null) return;
+      renderMark(previewShowing() ? confirmCopy : shutterCopy);
+    };
+    var obs = new MutationObserver(sync);
+    ['confirmBar', 'camControls'].forEach(function (id) {
+      var n = el(id);
+      if (n) obs.observe(n, { attributes: true, attributeFilter: ['class'] });
+    });
+
+    return promise.then(function () { obs.disconnect(); });
   }
 
   function hideBubble() {
@@ -392,13 +458,11 @@
           + 'chỉ nhãn cảm xúc được lưu lại.',
     });
 
-    await say({
-      step: 'Bước 2 · Ngày 1', dots: [2, N], target: 'shutterBtn', side: 'left',
+    await awaitPhoto({
+      step: 'Bước 2 · Ngày 1', dots: [2, N],
       title: 'Hãy thử chụp ngày đầu tiên',
       body: 'Bấm nút chụp để ghi lại ngày 1. Đây là mô hình AI thật đang chạy trên '
           + 'khuôn mặt bạn, không phải kết quả dựng sẵn.',
-      hint: 'Đang chờ bạn chụp ảnh…',
-      await: true,
     });
 
     await say({
@@ -428,13 +492,11 @@
           + 'thứ người dùng nhìn thấy sau 30 ngày.',
     });
 
-    await say({
-      step: 'Bước 6 · Ngày 30', dots: [6, N], target: 'shutterBtn', side: 'left',
+    await awaitPhoto({
+      step: 'Bước 6 · Ngày 30', dots: [6, N],
       title: 'Tấm ảnh cuối cùng',
       body: 'Ngày cuối của hành trình lại là bạn. Hãy chụp thêm một tấm nữa — mô '
           + 'hình sẽ chạy lần thứ hai, và khảo sát sẽ mở khoá ngay sau đó.',
-      hint: 'Đang chờ bạn chụp ảnh…',
-      await: true,
     });
 
     await say({
