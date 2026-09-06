@@ -475,15 +475,48 @@ const SAMPLE_FACES = [
   { file: 'sad.jpg', caption: 'Ảnh mẫu: buồn' },
 ];
 
+// Re-entrancy guard: a judge double-clicking two thumbnails in quick
+// succession must not let the second fetch's result silently overwrite the
+// first's preview. Mirrors the disabled-button guard in sendPhoto/
+// submitSurvey above, just without a single dedicated trigger element to
+// disable. Always released in `finally`, including on error, so a failed
+// fetch can never leave the samples permanently unusable.
+let sampleInFlight = false;
+
 async function useSample(fileName) {
+  if (sampleInFlight) return;
+  sampleInFlight = true;
   $('demoErr').textContent = '';
   try {
     const resp = await fetch(`/static/samples/${fileName}`);
-    if (!resp.ok) throw new Error('Không tải được ảnh mẫu.');
+    if (!resp.ok) {
+      const appErr = new Error('Không tải được ảnh mẫu.');
+      appErr.isAppError = true;
+      throw appErr;
+    }
     const blob = await resp.blob();
+    // A 200 response is not proof of image data (misconfigured static
+    // handler, proxy error page, corrupted committed asset). Validate before
+    // handing off to camera.captureFromFile, whose own failure path
+    // (Image.onerror inside camera.js) is asynchronous and would NOT be
+    // caught by this try/catch — an invalid blob would otherwise be a silent
+    // dead click with no preview and no error shown.
+    if (!blob.type.startsWith('image/') || blob.size === 0) {
+      const appErr = new Error('Ảnh mẫu bị lỗi, vui lòng thử ảnh khác.');
+      appErr.isAppError = true;
+      throw appErr;
+    }
     camera.captureFromFile(new File([blob], fileName, { type: blob.type }));
   } catch (e) {
-    $('demoErr').textContent = e.message;
+    // Only a marked application error carries a Vietnamese, user-safe
+    // message. Anything else (network failure, non-JSON response, etc.) is
+    // a raw runtime/browser error and is very likely in English — never
+    // show that to the judge. Keep it in the console for debugging (same
+    // pattern as sendPhoto/submitSurvey above).
+    console.error(e);
+    $('demoErr').textContent = e.isAppError ? e.message : 'Đã xảy ra lỗi, vui lòng thử lại.';
+  } finally {
+    sampleInFlight = false;
   }
 }
 
@@ -498,7 +531,15 @@ function renderSamples() {
     img.tabIndex = 0;
     // Only offer a sample that actually loaded, so a missing asset degrades
     // to "fewer choices" rather than a broken image.
-    img.addEventListener('error', () => img.remove());
+    img.addEventListener('error', () => {
+      // If this thumbnail currently holds keyboard focus, hand focus to a
+      // sibling before removing it so focus doesn't strand on document.body.
+      if (document.activeElement === img) {
+        const sibling = img.nextElementSibling || img.previousElementSibling;
+        if (sibling) sibling.focus();
+      }
+      img.remove();
+    });
     img.addEventListener('click', () => useSample(sample.file));
     img.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); useSample(sample.file); }
