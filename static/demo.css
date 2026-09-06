@@ -136,3 +136,17 @@
   .flash.fire { animation: none; }
   .btn-primary:hover, .cam-controls button:hover { transform: none; }
 }
+
+.survey-row { margin-bottom: 1rem; }
+.survey-row label { display: block; margin-bottom: 0.35rem; color: #d9cfc2; }
+.survey-row input[type="range"] { width: 100%; }
+
+.just-filled { animation: fillPulse 400ms ease; }
+@keyframes fillPulse {
+  0%   { filter: brightness(1); }
+  50%  { filter: brightness(1.8); }
+  100% { filter: brightness(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .just-filled { animation: none; }
+}

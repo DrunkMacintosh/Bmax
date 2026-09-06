@@ -51,6 +51,19 @@ const STEPS = [
         + 'mô hình sẽ chạy lần thứ hai.',
     enter: () => startPhoto('day30'),
   },
+  {
+    title: 'Bài khảo sát',
+    body: 'Sau 30 ngày, bài khảo sát 20 câu sẽ mở khóa. MAXA đang tự điền các câu trả lời '
+        + 'khớp với kịch bản bạn chọn — bạn có thể kéo bất kỳ thanh trượt nào để thay đổi, '
+        + 'rồi bấm gửi.',
+    enter: () => { show('demoSurvey'); renderSurvey(); animateSurveyFill(); },
+  },
+  {
+    title: 'Kết quả tổng hợp',
+    body: 'MAXA kết hợp lịch sử cảm xúc 30 ngày với mức stress từ khảo sát để đưa ra '
+        + 'kết luận cuối cùng.',
+    enter: () => { show('demoVerdict'); },
+  },
 ];
 
 function goToStep(index) {
@@ -270,3 +283,132 @@ function animateMonth() {
     $('demoSkipFill').addEventListener('click', finish);
   });
 }
+
+/* ---------- survey ---------- */
+function renderSurvey() {
+  const host = $('demoSurvey');
+  host.replaceChildren();
+  window.FEATURE_CONFIG.forEach((field) => {
+    const row = document.createElement('div');
+    row.className = 'survey-row';
+
+    const label = document.createElement('label');
+    label.setAttribute('for', field.name);
+    label.textContent = field.question;
+
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.id = field.name;
+    input.name = field.name;
+    input.min = field.min;
+    input.max = field.max;
+    input.step = field.step;
+    input.value = field.min;
+
+    row.append(label, input);
+    host.append(row);
+  });
+
+  const submit = document.createElement('button');
+  submit.id = 'demoSurveySubmit';
+  submit.className = 'btn-primary';
+  submit.type = 'button';
+  submit.textContent = 'Gửi khảo sát';
+  submit.addEventListener('click', submitSurvey);
+  host.append(submit);
+}
+
+function animateSurveyFill() {
+  const fields = window.FEATURE_CONFIG;
+  if (reduceMotion) {
+    fields.forEach((f) => { $(f.name).value = state.answers[f.name]; });
+    return;
+  }
+  let i = 0;
+  const timer = setInterval(() => {
+    const f = fields[i];
+    $(f.name).value = state.answers[f.name];
+    $(f.name).classList.add('just-filled');
+    i += 1;
+    if (i >= fields.length) clearInterval(timer);
+  }, 90);
+}
+
+function collectAnswers() {
+  // Read the sliders, not state.answers — the judge may have adjusted them.
+  const out = {};
+  window.FEATURE_CONFIG.forEach((f) => { out[f.name] = Number($(f.name).value); });
+  return out;
+}
+
+async function submitSurvey() {
+  const btn = $('demoSurveySubmit');
+  btn.disabled = true;
+  try {
+    const resp = await fetch('/api/demo/result', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entries: state.entries, answers: collectAnswers() }),
+    });
+    const data = await resp.json();
+    if (!data.ok) {
+      // Server-supplied message is already Vietnamese — mark it so the catch
+      // block below knows it is safe to show verbatim (same pattern as
+      // sendPhoto above).
+      const appErr = new Error(data.message || 'Không tính được kết quả.');
+      appErr.isAppError = true;
+      throw appErr;
+    }
+    renderVerdict(data);
+    hide('demoSurvey');
+    goToStep(7);
+  } catch (e) {
+    // Only a marked application error carries a Vietnamese, user-safe
+    // message. Anything else (network failure, non-JSON response, etc.) is
+    // a raw runtime/browser error — never show that to the judge.
+    console.error(e);
+    $('demoErr').textContent = e.isAppError ? e.message : 'Đã xảy ra lỗi, vui lòng thử lại.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ---------- verdict ---------- */
+function renderVerdict(data) {
+  const host = $('demoVerdictBody');
+  host.replaceChildren();
+
+  const level = document.createElement('h2');
+  level.textContent = data.combined.level;
+
+  const stress = document.createElement('p');
+  stress.textContent = `Mức stress: ${data.stress.label} (${data.stress.confidence}%)`;
+
+  const emotion = document.createElement('p');
+  emotion.textContent = `Cảm xúc đại diện 30 ngày: ${data.representative}`;
+
+  const analysis = document.createElement('p');
+  analysis.textContent = data.stress.analysis;
+
+  const tips = document.createElement('ul');
+  data.stress.recommendations.forEach((text) => {
+    const li = document.createElement('li');
+    li.textContent = text;
+    tips.append(li);
+  });
+
+  host.append(level, stress, emotion, analysis, tips);
+}
+
+/* ---------- replay ---------- */
+$('demoRestart').addEventListener('click', () => {
+  state.route = null;
+  state.day1 = null;
+  state.day30 = null;
+  state.answers = null;
+  state.entries = null;
+  if (demoChart) { demoChart.destroy(); demoChart = null; }
+  ['demoVerdict', 'demoSurvey', 'demoChartPanel', 'demoCamera', 'routePicker']
+    .forEach(hide);
+  goToStep(0);
+});
