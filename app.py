@@ -59,7 +59,7 @@ except Exception as exc:  # pragma: no cover - surfaced in logs at boot
 # Demo mode needs no database, so it registers unconditionally — it stays
 # available even when DATABASE_URL is misconfigured.
 app.register_blueprint(create_demo_blueprint(
-    stress_model, normalize_survey_input, STRESS_LABELS, combine_rule, FEATURE_CONFIG,
+    stress_model, normalize_survey_input, STRESS_LABELS, combine_rule,
 ))
 
 

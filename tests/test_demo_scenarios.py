@@ -32,11 +32,40 @@ def test_mood_score_always_matches_label():
             assert entry["mood_score"] == dl.label_to_score(entry["label"])
 
 
-def test_minority_mood_is_spread_not_clumped():
-    # A believable arc, not 22 happy days followed by 6 sad ones.
-    labels = [e["label"] for e in ds.build_entries("good", TODAY)]
-    first_sad = labels.index("Sad")
-    assert first_sad < 10, "sad days should start early, not all bunch at the end"
+def test_month_does_not_draw_a_sawtooth():
+    """A judge should see a lived-in month, not obviously generated data.
+
+    An evenly spread 50/50 month alternates every single day, which draws a
+    perfect zigzag on the mood chart. Real moods come in runs, so require some
+    consecutive repeats.
+    """
+    for route in ds.ROUTE_MIX:
+        scores = [e["mood_score"] for e in ds.build_entries(route, TODAY)]
+        repeats = sum(1 for a, b in zip(scores, scores[1:]) if a == b)
+        assert repeats >= 4, f"{route!r} alternates too regularly to look real"
+
+
+def test_month_uses_all_three_moods():
+    # Neutral days are what keep the line off the +1/-1 rails.
+    for route in ds.ROUTE_MIX:
+        labels = {e["label"] for e in ds.build_entries(route, TODAY)}
+        assert labels == {"Happy", "Neutral", "Sad"}
+
+
+def test_month_is_identical_on_every_call():
+    # The ordering is seeded, not random: the demo must not look different
+    # each time a judge runs it, and the tests must not be flaky.
+    first = [e["label"] for e in ds.build_entries("mixed", TODAY)]
+    second = [e["label"] for e in ds.build_entries("mixed", TODAY)]
+    assert first == second
+
+
+def test_mood_counts_match_the_route_mix():
+    for route, (happy, neutral, sad) in ds.ROUTE_MIX.items():
+        labels = [e["label"] for e in ds.build_entries(route, TODAY)]
+        assert labels.count("Happy") == happy
+        assert labels.count("Neutral") == neutral
+        assert labels.count("Sad") == sad
 
 
 def test_unknown_route_rejected():

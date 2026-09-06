@@ -11,6 +11,7 @@
           integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4"
           crossorigin="anonymous"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='demo-tour.css', v='1') }}" />
   <style>
     :root {
       --bg: #14110d; --bg-2: #1c1812; --surface: #221d16; --surface-2: #2a241b;
@@ -486,6 +487,8 @@
 
   <script>window.FEATURE_CONFIG = {{ feature_config|tojson if feature_config else '[]' }};</script>
   <script src="{{ url_for('static', filename='camera.js', v='1') }}"></script>
-  <script src="{{ url_for('static', filename='diary.js', v='7') }}"></script>
+  <script src="{{ url_for('static', filename='diary.js', v='8') }}"></script>
+  <!-- Loads after diary.js: the tour drives the app's own functions. -->
+  <script src="{{ url_for('static', filename='demo-tour.js', v='1') }}"></script>
 </body>
 </html>

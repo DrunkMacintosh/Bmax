@@ -27,6 +27,9 @@ function setStageMode(mode) {
 }
 
 async function api(path, options) {
+  // Demo mode answers the app's own calls with simulated data, so the entire
+  // interface below runs unchanged — the judge sees the real app, not a replica.
+  if (window.demoTour && window.demoTour.active) return window.demoTour.handleApi(path, options);
   const resp = await fetch(path, options);
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok || data.ok === false) {
