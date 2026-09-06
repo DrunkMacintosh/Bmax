@@ -105,6 +105,7 @@ function startPhoto(slot) {
   pendingSlot = slot;
   $('demoErr').textContent = '';
   show('demoCamera');
+  renderSamples();
   camera.start();
 }
 
@@ -466,3 +467,42 @@ $('demoRestart').addEventListener('click', () => {
     .forEach(hide);
   goToStep(0);
 });
+
+/* ---------- sample faces (camera-independent fallback) ---------- */
+const SAMPLE_FACES = [
+  { file: 'happy.jpg', caption: 'Ảnh mẫu: vui' },
+  { file: 'neutral.jpg', caption: 'Ảnh mẫu: bình thường' },
+  { file: 'sad.jpg', caption: 'Ảnh mẫu: buồn' },
+];
+
+async function useSample(fileName) {
+  $('demoErr').textContent = '';
+  try {
+    const resp = await fetch(`/static/samples/${fileName}`);
+    if (!resp.ok) throw new Error('Không tải được ảnh mẫu.');
+    const blob = await resp.blob();
+    camera.captureFromFile(new File([blob], fileName, { type: blob.type }));
+  } catch (e) {
+    $('demoErr').textContent = e.message;
+  }
+}
+
+function renderSamples() {
+  const host = $('samplePicker');
+  host.replaceChildren();
+  SAMPLE_FACES.forEach((sample) => {
+    const img = document.createElement('img');
+    img.src = `/static/samples/${sample.file}`;
+    img.alt = sample.caption;
+    img.title = sample.caption;
+    img.tabIndex = 0;
+    // Only offer a sample that actually loaded, so a missing asset degrades
+    // to "fewer choices" rather than a broken image.
+    img.addEventListener('error', () => img.remove());
+    img.addEventListener('click', () => useSample(sample.file));
+    img.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); useSample(sample.file); }
+    });
+    host.append(img);
+  });
+}
