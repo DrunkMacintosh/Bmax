@@ -313,25 +313,65 @@ function renderSurvey() {
   submit.id = 'demoSurveySubmit';
   submit.className = 'btn-primary';
   submit.type = 'button';
+  // Disabled until animateSurveyFill() finishes filling every slider — see
+  // that function for why a mid-fill submit must not be possible.
+  submit.disabled = true;
   submit.textContent = 'Gửi khảo sát';
   submit.addEventListener('click', submitSurvey);
   host.append(submit);
+
+  const err = document.createElement('p');
+  err.id = 'demoSurveyErr';
+  err.className = 'err';
+  host.append(err);
 }
 
+// Holds a teardown for whichever animateSurveyFill() run currently owns the
+// interval, so a new run (re-entry into the survey step) or a replay can
+// retire the old one before it touches sliders that may no longer belong to
+// it. Mirrors activeFillTeardown for animateMonth() above.
+let activeSurveyFillTeardown = null;
+
 function animateSurveyFill() {
+  // Re-entrancy guard: cancel any fill still in flight before starting a new
+  // one, so a stale interval never keeps writing into the freshly re-rendered
+  // q1..q20 sliders of this run.
+  if (activeSurveyFillTeardown) {
+    activeSurveyFillTeardown();
+    activeSurveyFillTeardown = null;
+  }
+
   const fields = window.FEATURE_CONFIG;
+  const submit = $('demoSurveySubmit');
+
   if (reduceMotion) {
     fields.forEach((f) => { $(f.name).value = state.answers[f.name]; });
+    // Synchronous fill: nothing to wait on, so the submit button must not be
+    // left disabled for these judges.
+    if (submit) submit.disabled = false;
     return;
   }
+
   let i = 0;
-  const timer = setInterval(() => {
+  let timer = null;
+
+  const teardown = () => {
+    clearInterval(timer);
+    activeSurveyFillTeardown = null;
+  };
+
+  timer = setInterval(() => {
     const f = fields[i];
     $(f.name).value = state.answers[f.name];
     $(f.name).classList.add('just-filled');
     i += 1;
-    if (i >= fields.length) clearInterval(timer);
+    if (i >= fields.length) {
+      teardown();
+      if (submit) submit.disabled = false;
+    }
   }, 90);
+
+  activeSurveyFillTeardown = teardown;
 }
 
 function collectAnswers() {
@@ -343,7 +383,13 @@ function collectAnswers() {
 
 async function submitSurvey() {
   const btn = $('demoSurveySubmit');
+  // #demoSurveyErr lives inside #demoSurvey (rendered fresh by renderSurvey()
+  // on every entry/replay), so — unlike #demoErr, which sits inside the
+  // hidden #demoCamera section during this step — it is actually visible to
+  // the judge while the survey panel is on screen.
+  const err = $('demoSurveyErr');
   btn.disabled = true;
+  if (err) err.textContent = '';
   try {
     const resp = await fetch('/api/demo/result', {
       method: 'POST',
@@ -367,7 +413,7 @@ async function submitSurvey() {
     // message. Anything else (network failure, non-JSON response, etc.) is
     // a raw runtime/browser error — never show that to the judge.
     console.error(e);
-    $('demoErr').textContent = e.isAppError ? e.message : 'Đã xảy ra lỗi, vui lòng thử lại.';
+    if (err) err.textContent = e.isAppError ? e.message : 'Đã xảy ra lỗi, vui lòng thử lại.';
   } finally {
     btn.disabled = false;
   }
@@ -402,6 +448,14 @@ function renderVerdict(data) {
 
 /* ---------- replay ---------- */
 $('demoRestart').addEventListener('click', () => {
+  // A stale survey-fill interval must be cancelled before state.answers is
+  // nulled below — otherwise its next tick reads state.answers[f.name] on
+  // null and throws, and since the throw happens before i += 1 and the
+  // clearInterval check, it never self-clears and keeps throwing every 90ms.
+  if (activeSurveyFillTeardown) {
+    activeSurveyFillTeardown();
+    activeSurveyFillTeardown = null;
+  }
   state.route = null;
   state.day1 = null;
   state.day30 = null;

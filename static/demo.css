@@ -87,6 +87,13 @@
 }
 .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.05); }
 .btn-primary:active { transform: translateY(0) scale(.99); }
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: none;
+  transform: none;
+}
+.btn-primary:disabled:hover { transform: none; filter: none; }
 
 .cam-wrap {
   position: relative;
