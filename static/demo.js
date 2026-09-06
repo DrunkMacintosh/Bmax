@@ -4,6 +4,15 @@ const show = (id) => $(id).classList.remove('hidden');
 const hide = (id) => $(id).classList.add('hidden');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Shared shape for "this failure has a Vietnamese, judge-safe message" —
+// see the try/catch blocks below (sendPhoto, submitSurvey, useSample) for
+// why isAppError is what gates showing e.message verbatim.
+function appError(message) {
+  const err = new Error(message);
+  err.isAppError = true;
+  return err;
+}
+
 const state = {
   route: null,
   day1: null,     // {label, confidence}
@@ -122,9 +131,7 @@ async function sendPhoto() {
     if (!data.ok) {
       // Server-supplied message is already Vietnamese — mark it so the catch
       // block below knows it is safe to show verbatim.
-      const appErr = new Error(data.message || 'Không nhận diện được cảm xúc.');
-      appErr.isAppError = true;
-      throw appErr;
+      throw appError(data.message || 'Không nhận diện được cảm xúc.');
     }
     state[pendingSlot] = { label: data.label, confidence: data.confidence };
     camera.stop();
@@ -402,9 +409,7 @@ async function submitSurvey() {
       // Server-supplied message is already Vietnamese — mark it so the catch
       // block below knows it is safe to show verbatim (same pattern as
       // sendPhoto above).
-      const appErr = new Error(data.message || 'Không tính được kết quả.');
-      appErr.isAppError = true;
-      throw appErr;
+      throw appError(data.message || 'Không tính được kết quả.');
     }
     renderVerdict(data);
     hide('demoSurvey');
@@ -483,6 +488,27 @@ const SAMPLE_FACES = [
 // fetch can never leave the samples permanently unusable.
 let sampleInFlight = false;
 
+// `Blob.type` comes only from the response's Content-Type header — it is
+// never sniffed from the bytes. A correctly configured static handler sends
+// `image/jpeg` for our .jpg samples, but a misconfigured one (or a CDN/proxy
+// in front of it) may send `application/octet-stream`, or omit the header
+// entirely, for a perfectly valid image. Since the sample faces are the
+// fallback for when the camera has already failed, wrongly rejecting a good
+// image here leaves the judge with no way to finish the demo at all — worse
+// than wrongly accepting a bad one, which just degrades to camera.js's own
+// (safe) async error handling. So: accept `image/*` outright; accept a
+// missing/generic type only if the filename still looks like an image;
+// reject anything positively non-image (e.g. `text/html` from a proxy error
+// page) regardless of extension.
+const IMAGE_EXT_RE = /\.(jpe?g|png|gif|webp|bmp)$/i;
+
+function isAcceptableSampleBlob(blob, fileName) {
+  if (blob.size === 0) return false;
+  if (blob.type.startsWith('image/')) return true;
+  const isGenericOrMissing = blob.type === '' || blob.type === 'application/octet-stream';
+  return isGenericOrMissing && IMAGE_EXT_RE.test(fileName);
+}
+
 async function useSample(fileName) {
   if (sampleInFlight) return;
   sampleInFlight = true;
@@ -490,9 +516,7 @@ async function useSample(fileName) {
   try {
     const resp = await fetch(`/static/samples/${fileName}`);
     if (!resp.ok) {
-      const appErr = new Error('Không tải được ảnh mẫu.');
-      appErr.isAppError = true;
-      throw appErr;
+      throw appError('Không tải được ảnh mẫu.');
     }
     const blob = await resp.blob();
     // A 200 response is not proof of image data (misconfigured static
@@ -501,10 +525,8 @@ async function useSample(fileName) {
     // (Image.onerror inside camera.js) is asynchronous and would NOT be
     // caught by this try/catch — an invalid blob would otherwise be a silent
     // dead click with no preview and no error shown.
-    if (!blob.type.startsWith('image/') || blob.size === 0) {
-      const appErr = new Error('Ảnh mẫu bị lỗi, vui lòng thử ảnh khác.');
-      appErr.isAppError = true;
-      throw appErr;
+    if (!isAcceptableSampleBlob(blob, fileName)) {
+      throw appError('Ảnh mẫu bị lỗi, vui lòng thử ảnh khác.');
     }
     camera.captureFromFile(new File([blob], fileName, { type: blob.type }));
   } catch (e) {
