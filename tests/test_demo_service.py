@@ -96,6 +96,27 @@ def test_parse_answers_rejects_non_numeric():
         svc.parse_answers(bad)
 
 
+def test_parse_answers_rejects_q2_above_its_own_max():
+    # q2's FEATURE_CONFIG max is 4, unlike the other 19 fields whose max is
+    # 5. A blanket 0-5 range would wrongly accept this out-of-range value.
+    bad = dict(GOOD_ANSWERS, q2=5)
+    with pytest.raises(ValueError):
+        svc.parse_answers(bad)
+
+
+def test_parse_answers_accepts_q2_at_its_own_max():
+    ok = dict(GOOD_ANSWERS, q2=4)
+    out = svc.parse_answers(ok)
+    assert out["q2"] == 4.0
+
+
+def test_parse_answers_accepts_five_for_a_max_five_field():
+    # q1's FEATURE_CONFIG max is 5, so 5 must still be accepted for it.
+    ok = dict(GOOD_ANSWERS, q1=5)
+    out = svc.parse_answers(ok)
+    assert out["q1"] == 5.0
+
+
 class FakeStressModel:
     """Always predicts index 1 -> "Stress level 1"."""
 

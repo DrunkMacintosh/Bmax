@@ -35,6 +35,15 @@ FEATURE_CONFIG: list[dict[str, Any]] = [
     {'name': 'q20', 'label': 'Câu 20', 'question': 'Nhìn chung, bạn đánh giá mức căng thẳng học tập hiện tại của mình như thế nào?', 'type': 'range', 'min': 0, 'max': 5, 'step': 1, 'left_label': 'Rất thấp', 'right_label': 'Rất cao'},
 ]
 
+# Survey field name -> (min, max), the single source of truth for each
+# field's own valid range (they are not all 0-5: q2 caps at 4). Derived once
+# from FEATURE_CONFIG so callers that need per-field bounds -- the demo's
+# server-side validator and its synthetic-answer generator -- read the same
+# values the frontend renders instead of each re-deriving their own copy.
+FEATURE_RANGES: dict[str, tuple[int, int]] = {
+    item['name']: (item['min'], item['max']) for item in FEATURE_CONFIG
+}
+
 
 class H5DenseSurveyModel:
     def __init__(self, path: Path):

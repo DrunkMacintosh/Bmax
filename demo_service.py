@@ -11,11 +11,10 @@ import numpy as np
 
 import diary_logic as dl
 from rules import survey_analysis, survey_recommendations
+from stress import FEATURE_RANGES
 
 MAX_ENTRIES = 60
 ANSWER_COUNT = 20
-ANSWER_MIN = 0
-ANSWER_MAX = 5
 _VALID_LABELS = frozenset(dl.ALL_LABELS)
 
 
@@ -50,11 +49,14 @@ def parse_entries(raw) -> list[dict]:
 
 
 def parse_answers(raw) -> dict[str, float]:
-    """Require all 20 survey answers, numeric and in range.
+    """Require all 20 survey answers, numeric and within their own field's
+    range.
 
     Closes the silent-zeros gap in ``stress.normalize_survey_input``, which
     defaults any missing answer to 0 and would otherwise return a confident
-    verdict for a blank survey.
+    verdict for a blank survey. Ranges are not uniform across fields (q2
+    caps at 4 while the other 19 cap at 5), so each answer is checked
+    against its own ``FEATURE_RANGES`` bounds rather than one blanket range.
     """
     if not isinstance(raw, dict):
         raise ValueError("Câu trả lời khảo sát không hợp lệ.")
@@ -68,9 +70,10 @@ def parse_answers(raw) -> dict[str, float]:
             value = float(raw[name])
         except (TypeError, ValueError):
             raise ValueError(f"Câu trả lời {name} phải là số.") from None
-        if not ANSWER_MIN <= value <= ANSWER_MAX:
+        field_min, field_max = FEATURE_RANGES[name]
+        if not field_min <= value <= field_max:
             raise ValueError(
-                f"Câu trả lời {name} phải trong khoảng {ANSWER_MIN}-{ANSWER_MAX}."
+                f"Câu trả lời {name} phải trong khoảng {field_min}-{field_max}."
             )
         answers[name] = value
     return answers

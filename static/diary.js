@@ -155,7 +155,6 @@ const diaryCamera = window.createCamera(
 );
 const startCamera = () => diaryCamera.start();
 const stopCamera = () => diaryCamera.stop();
-const resetCapture = () => diaryCamera.reset();
 
 async function sendCheckin() {
   const blob = diaryCamera.getBlob();

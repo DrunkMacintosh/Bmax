@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import diary_logic as dl
-from stress import FEATURE_CONFIG
+from stress import FEATURE_RANGES
 
 SYNTHETIC_DAYS = 28
 JOURNEY_DAYS = 30
@@ -19,12 +19,6 @@ ROUTE_MIX: dict[str, tuple[int, int]] = {
     "good": (22, 6),
     "hard": (6, 22),
     "mixed": (14, 14),
-}
-
-# Survey field name -> (min, max), read once from the live feature config so
-# build_answers never invents a value a field cannot actually hold.
-_FIELD_RANGE: dict[str, tuple[int, int]] = {
-    item["name"]: (item["min"], item["max"]) for item in FEATURE_CONFIG
 }
 
 _LABEL_FOR_SCORE = {1: "Happy", 0: "Neutral", -1: "Sad"}
@@ -102,7 +96,7 @@ def build_answers(route: str) -> dict[str, int]:
     answers: dict[str, int] = {}
     for i in range(1, 21):
         name = f"q{i}"
-        field_min, field_max = _FIELD_RANGE[name]
+        field_min, field_max = FEATURE_RANGES[name]
         low, high = _route_bounds(route, field_min, field_max)
         answers[name] = low if i % 2 else high
     return answers
