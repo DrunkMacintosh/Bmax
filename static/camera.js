@@ -57,11 +57,14 @@ window.createCamera = function createCamera(ids, options) {
     ctx.drawImage(source, (sw - size) / 2, (sh - size) / 2, size, size, 0, 0, size, size);
   }
 
-  function enterPreview() {
+  // Shows the frozen canvas immediately (feels responsive) but does NOT
+  // reveal the confirm bar yet — that only happens once the blob actually
+  // exists, since toBlob() is async and the confirm bar holds the send button.
+  function showFrozenPreview() {
     el(ids.canvas).classList.remove('hidden');
     hide(ids.video);
     hide(ids.controls);
-    show(ids.confirmBar);
+    hide(ids.confirmBar);
   }
 
   function flash() {
@@ -74,7 +77,15 @@ window.createCamera = function createCamera(ids, options) {
 
   function emit() {
     el(ids.canvas).toBlob((b) => {
+      if (!b) {
+        // toBlob failed — do not strand the user in a preview with a dead
+        // send button. Surface an error and drop back to live capture.
+        if (opts.onError) opts.onError('Không xử lý được ảnh, vui lòng thử lại.');
+        reset();
+        return;
+      }
       blob = b;
+      show(ids.confirmBar);
       if (opts.onCapture) opts.onCapture(b);
     }, 'image/jpeg', 0.9);
   }
@@ -87,16 +98,16 @@ window.createCamera = function createCamera(ids, options) {
     }
     flash();
     drawSquare(v, v.videoWidth, v.videoHeight, true);
+    showFrozenPreview();
     emit();
-    enterPreview();
   }
 
   function captureFromFile(file) {
     const img = new Image();
     img.onload = () => {
       drawSquare(img, img.naturalWidth, img.naturalHeight, false);
+      showFrozenPreview();
       emit();
-      enterPreview();
     };
     img.onerror = () => {
       if (opts.onError) opts.onError('Không đọc được ảnh.');
