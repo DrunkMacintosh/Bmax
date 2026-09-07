@@ -591,7 +591,7 @@
       if (el('loginErr')) el('loginErr').textContent = e.message;
       console.error(e);
     } finally {
-      if (btn) { btn.disabled = false; labelDemoButton(btn); }
+      if (btn) { btn.disabled = false; restoreDemoButton(btn); }
     }
   }
 
@@ -607,24 +607,39 @@
     window.location.reload();
   }
 
-  /* Built with DOM nodes rather than innerHTML, matching how the rest of this
-     codebase writes markup. */
-  function labelDemoButton(btn) {
-    var sub = document.createElement('small');
-    sub.textContent = 'Xem toàn bộ hành trình 30 ngày trong vài phút';
-    btn.replaceChildren('Thử bản demo', sub);
+  /* The landing authors the button so it can be designed as part of the page.
+     Snapshot whatever markup it ships with, so swapping in a busy label and
+     back cannot flatten it. */
+  var demoBtnLabel = null;
+
+  function snapshotDemoButton(btn) {
+    demoBtnLabel = Array.prototype.map.call(btn.childNodes, function (n) {
+      return n.cloneNode(true);
+    });
+  }
+
+  function restoreDemoButton(btn) {
+    if (!demoBtnLabel) return;
+    btn.replaceChildren.apply(btn, demoBtnLabel.map(function (n) { return n.cloneNode(true); }));
   }
 
   function mount() {
-    var form = el('loginForm');
-    if (!form || el('demoBtn')) return;
-    var btn = document.createElement('button');
-    btn.id = 'demoBtn';
-    btn.type = 'button';
-    btn.className = 'demo-cta';
-    labelDemoButton(btn);
+    var btn = el('demoBtn');
+    if (!btn) {
+      // Fallback for any page that does not author the button itself.
+      var form = el('loginForm');
+      if (!form) return;
+      btn = document.createElement('button');
+      btn.id = 'demoBtn';
+      btn.type = 'button';
+      btn.className = 'demo-cta';
+      var sub = document.createElement('small');
+      sub.textContent = 'Xem toàn bộ hành trình 30 ngày trong vài phút';
+      btn.replaceChildren('Thử bản demo', sub);
+      form.appendChild(btn);
+    }
+    snapshotDemoButton(btn);
     btn.addEventListener('click', enter);
-    form.appendChild(btn);
   }
 
   window.demoTour = {

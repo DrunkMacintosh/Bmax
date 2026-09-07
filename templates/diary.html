@@ -204,13 +204,68 @@
     .stage-head .head-desc { color: var(--muted); line-height: 1.6; font-size: 14.5px; margin: 14px auto 0; max-width: 36ch; }
     .stage-head .head-points { list-style: none; padding: 0; margin: 18px 0 0; display: flex; flex-direction: column; gap: 10px; }
     .stage-head .head-points li { color: var(--ink); font-size: 13.5px; display: flex; gap: 10px; align-items: center; justify-content: center; }
-    .stage-head .head-points li .dot { flex: 0 0 auto; color: var(--gold); font-weight: 700; font-size: 18px; line-height: 1; }
+    /* `.dot` is also the topbar's logo tile (34px, gold gradient). Reset that
+       here or every bullet renders as a gold square around a "•". */
+    .stage-head .head-points li .dot { flex: 0 0 auto; color: var(--gold); font-weight: 700; font-size: 18px; line-height: 1;
+      width: auto; height: auto; border-radius: 0; background: none; box-shadow: none; display: inline; }
     .stage-head .today-pill, .stage-head .countdown { margin-top: 16px; }
     @media (min-width: 900px) {
       #stageHead .head-desc { margin-left: 0; margin-right: 0; }
       #stageHead .head-points li { justify-content: flex-start; }
     }
     .stage-head.gone { opacity: 0; transform: translateY(-14px); pointer-events: none; height: 0; margin: 0; overflow: hidden; }
+
+    /* ---------- landing ----------
+       Stands in the column the phones occupy once you're inside, so the first
+       screen already reads as the product rather than a detached login box. */
+    .landing-panel { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; }
+    /* Mirror the in-app #stageHead rules, which are ID-scoped and so do not
+       reach the landing's copy of the same column. */
+    @media (min-width: 900px) {
+      .landing-panel { flex: 0 0 400px; max-width: 400px; }
+      .landing-head { text-align: left; margin: 0; flex: 0 0 auto; max-width: 420px; }
+      .landing-head h1 { font-size: clamp(2.4rem, 1.8rem + 2.4vw, 3.6rem); }
+      /* Fill the viewport so the first screen reads as a landing page rather
+         than a short block floating at the top. */
+      #view-auth.stage-wrap { min-height: calc(100dvh - 150px); }
+      .landing-head .head-desc { margin-left: 0; margin-right: 0; }
+      .landing-head .head-points li { justify-content: flex-start; }
+    }
+
+    .demo-hero {
+      position: relative; display: block; width: 100%; text-align: left; cursor: pointer;
+      font: inherit; color: var(--ink);
+      padding: 20px 52px 20px 22px; border-radius: var(--r-lg);
+      border: 1px solid rgba(245,181,63,.34);
+      background:
+        radial-gradient(120% 140% at 0% 0%, rgba(245,181,63,.16), transparent 60%),
+        linear-gradient(180deg, var(--surface), var(--bg-2));
+      box-shadow: 0 26px 54px -34px rgba(245,181,63,.55), 0 20px 44px -34px rgba(0,0,0,.9);
+      transition: transform .18s var(--ease), border-color .18s var(--ease), box-shadow .25s var(--ease);
+    }
+    .demo-hero:hover { transform: translateY(-2px); border-color: var(--gold);
+      box-shadow: 0 34px 64px -32px rgba(245,181,63,.7), 0 22px 48px -32px rgba(0,0,0,.9); }
+    .demo-hero:active { transform: translateY(0); }
+    .demo-hero:focus-visible { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px var(--gold-soft); }
+    .demo-hero[disabled] { opacity: .6; cursor: default; transform: none; }
+
+    .dh-eyebrow { display: block; font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); margin-bottom: 7px; }
+    .dh-title { display: block; font-family: var(--font-display); font-weight: 600; font-size: 1.65rem; line-height: 1.05; letter-spacing: -.3px; }
+    .dh-sub { display: block; color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 7px; max-width: 30ch; }
+    .dh-cue { position: absolute; right: 22px; top: 50%; transform: translateY(-50%);
+      font-size: 20px; color: var(--gold); transition: transform .2s var(--ease); }
+    .demo-hero:hover .dh-cue { transform: translateY(-50%) translateX(4px); }
+
+    /* Keep "30 ngày" on one line — the phrase splitting mid-hero reads as a
+       layout accident. */
+    .landing-head h1 em { white-space: nowrap; }
+
+    .landing-or { display: flex; align-items: center; gap: 12px; color: var(--faint); font-size: 12px; }
+    .landing-or::before, .landing-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .demo-hero, .demo-hero:hover, .dh-cue, .demo-hero:hover .dh-cue { transition: none; transform: none; }
+    }
 
     .stage { display: flex; flex-direction: column; align-items: center; gap: 16px; }
     .stage-phone { width: 100%; max-width: 440px; }
@@ -327,11 +382,29 @@
     </header>
 
     <!-- AUTH -->
-    <section id="view-auth" class="stage-center hidden">
-      <div class="hero-mini reveal">
+    <!-- Landing: the app's own stage layout — editorial column on the left —
+         with the demo entry and sign-in standing where the phones will be. -->
+    <section id="view-auth" class="stage-wrap hidden">
+      <div class="stage-head landing-head reveal">
         <h1>Hành trình <em>30 ngày</em> của bạn</h1>
-        <p>Mỗi tối một tấm ảnh khuôn mặt. Sau 30 ngày, làm khảo sát để nhận kết quả tổng hợp.</p>
+        <p class="head-desc">Mỗi ngày một tấm ảnh khuôn mặt để ghi lại cảm xúc. Sau 30 ngày, làm khảo sát để nhận đánh giá mức độ stress tổng hợp.</p>
+        <ul class="head-points">
+          <li><span class="dot">•</span> Phân tích cảm xúc tức thời từ ảnh khuôn mặt</li>
+          <li><span class="dot">•</span> Biểu đồ cảm xúc trung bình suốt 30 ngày</li>
+          <li><span class="dot">•</span> Ảnh không được lưu lại — chỉ giữ kết quả</li>
+        </ul>
       </div>
+
+      <div class="landing-panel">
+        <button id="demoBtn" class="demo-hero reveal" type="button">
+          <span class="dh-eyebrow">Xem thử toàn bộ sản phẩm</span>
+          <span class="dh-title">Thử bản demo</span>
+          <span class="dh-sub">Đi trọn hành trình 30 ngày trong vài phút — có hướng dẫn từng bước</span>
+          <span class="dh-cue" aria-hidden="true">→</span>
+        </button>
+
+        <div class="landing-or"><span>hoặc dùng tài khoản của bạn</span></div>
+
       <div class="card reveal" style="animation-delay:.08s">
       <div id="loginForm">
         <h2 class="auth-h">Đăng nhập</h2>
@@ -354,6 +427,7 @@
         <div class="err" id="registerErr"></div>
         <button class="btn" id="registerBtn">Tạo tài khoản</button>
         <p class="switch">Đã có tài khoản? <a href="#" id="toLogin">Đăng nhập</a></p>
+      </div>
       </div>
       </div>
     </section>
@@ -523,6 +597,6 @@
   <script src="{{ url_for('static', filename='camera.js', v='1') }}"></script>
   <script src="{{ url_for('static', filename='diary.js', v='9') }}"></script>
   <!-- Loads after diary.js: the tour drives the app's own functions. -->
-  <script src="{{ url_for('static', filename='demo-tour.js', v='1') }}"></script>
+  <script src="{{ url_for('static', filename='demo-tour.js', v='2') }}"></script>
 </body>
 </html>
