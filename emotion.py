@@ -11,13 +11,27 @@ EMOTION_MODEL_PATH = BASE_DIR / "model_weights.onnx"
 
 EMOTION_LABELS = ["Happy", "Neutral", "Sad"]
 
-# ImageNet normalization constants (the model was trained with these).
-_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
-_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+# Preprocessing must match training (InceptionResNetV1 / VGGFace2 backbone):
+# 160x160 RGB, bilinear resize, pixels scaled from [0, 1] to [-1, 1].
+_IMG_SIZE = 160
+_MEAN = np.array([0.5, 0.5, 0.5], dtype=np.float32)
+_STD = np.array([0.5, 0.5, 0.5], dtype=np.float32)
+
+
+def preprocess(image: Image.Image) -> np.ndarray:
+    """PIL image -> (1, 3, 160, 160) float32 in [-1, 1], the same as the training
+    pipeline's Resize((160, 160)) + ToTensor() + Normalize(0.5, 0.5)."""
+    image = image.convert("RGB").resize((_IMG_SIZE, _IMG_SIZE), Image.BILINEAR)
+    arr = np.asarray(image, dtype=np.float32) / 255.0
+    arr = (arr - _MEAN) / _STD
+    return np.transpose(arr, (2, 0, 1))[None, ...].astype(np.float32)
 
 
 class EmotionModelWrapper:
-    """EfficientNet-B0 emotion classifier served via ONNX Runtime.
+    """InceptionResNetV1 (VGGFace2) emotion classifier served via ONNX Runtime.
+
+    The ONNX graph already averages the image with its horizontal mirror
+    (test-time augmentation), so one session.run gives the final logits.
 
     The ONNX session is loaded lazily on first prediction so the web process
     boots quickly and light (important on small/free hosting tiers). Preprocessing
@@ -37,8 +51,13 @@ class EmotionModelWrapper:
             try:
                 import onnxruntime as ort  # imported lazily to keep boot light
 
+                # The memory arena pre-allocates and keeps extra buffers; turning it
+                # off keeps the ~94 MB model within the free 512 MB tier (measured:
+                # ~340 MB peak for the whole app, vs ~400 MB with the arena on).
+                opts = ort.SessionOptions()
+                opts.enable_cpu_mem_arena = False
                 self._session = ort.InferenceSession(
-                    str(self.path), providers=["CPUExecutionProvider"]
+                    str(self.path), opts, providers=["CPUExecutionProvider"]
                 )
                 self._input_name = self._session.get_inputs()[0].name
             except Exception as exc:  # pragma: no cover - safe fallback path
@@ -53,12 +72,7 @@ class EmotionModelWrapper:
             raise RuntimeError(
                 "Mô hình ảnh chưa sẵn sàng. Kiểm tra model_weights.onnx và cài onnxruntime."
             )
-        image = image.convert("RGB").resize((224, 224))
-        arr = np.asarray(image, dtype=np.float32) / 255.0
-        arr = (arr - _MEAN) / _STD
-        arr = np.transpose(arr, (2, 0, 1))[None, ...].astype(np.float32)
-
-        logits = session.run(None, {self._input_name: arr})[0][0]
+        logits = session.run(None, {self._input_name: preprocess(image)})[0][0]
         exp = np.exp(logits - np.max(logits))
         probs = exp / np.sum(exp)
         idx = int(np.argmax(probs))

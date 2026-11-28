@@ -1,3 +1,5 @@
+import numpy as np
+
 import emotion
 import rules
 import stress
@@ -29,3 +31,14 @@ def test_normalize_survey_input_shape():
     payload = {f"q{i}": 1 for i in range(1, 21)}
     arr = stress.normalize_survey_input(payload)
     assert arr.shape == (1, 20)
+
+
+def test_emotion_preprocess_matches_training_input():
+    # The model was trained on 160x160 RGB scaled to [-1, 1] (InceptionResNetV1).
+    from PIL import Image
+
+    white = emotion.preprocess(Image.new("RGB", (640, 480), (255, 255, 255)))
+    black = emotion.preprocess(Image.new("L", (48, 48), 0))  # grayscale input works too
+    assert white.shape == black.shape == (1, 3, 160, 160)
+    assert white.dtype == np.float32
+    assert np.allclose(white, 1.0) and np.allclose(black, -1.0)

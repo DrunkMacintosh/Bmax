@@ -11,5 +11,9 @@ diary_dev.db
 # demo render artifacts (large binaries / generated)
 demo/maxa_demo.mp4
 
+# torch training checkpoints (too big for GitHub; kept on Hugging Face).
+# The app only needs model_weights.onnx.
+*.pth
+
 # local Claude Code dev-server launcher
 .claude/
