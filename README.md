@@ -124,11 +124,30 @@ Open **http://localhost:5000** → register an account → start your diary. Don
 | UI | `templates/diary.html`, `static/diary.js`, `static/style.css` | Minimal front end (Chart.js) |
 
 ### Emotion model (ONNX, lightweight)
-The EfficientNet-B0 emotion model runs through **onnxruntime** (`model_weights.onnx`)
-— no torch at runtime, keeping the install small enough for a free 512 MB tier.
-The `.onnx` file is generated once from `model_weights.pth` via
-`tools/convert_to_onnx.py` (which *does* need torch installed locally; torch is
-deliberately kept out of `requirements.txt`).
+The emotion model is an **InceptionResNetV1** (VGGFace2 face-pretrained backbone)
+with a 3-class head: **88.9% test accuracy** on the combined
+FER-2013 + AffectNet + RAF-DB dataset (v7 in the
+[training repo](https://github.com/DrunkMacintosh/EFFICIENTNET_B0-for-emotion-recognition-of-FER-2013-dataset)).
+It runs through **onnxruntime** (`model_weights.onnx`, ~94 MB) — no torch at
+runtime, keeping the install small enough for a free 512 MB tier
+(~340 MB peak for the whole app; the ONNX memory arena is turned off for this).
+
+- Input: 160×160 RGB scaled to [-1, 1] (`emotion.preprocess`).
+- The ONNX graph averages the photo with its horizontal mirror (test-time
+  augmentation), the same way the model was evaluated.
+
+Why both a `.pth` and a `.onnx`? Training produces a PyTorch `.pth`, which can
+only be read with torch (a ~700 MB+ install). The app instead ships the `.onnx`
+export, which the much smaller `onnxruntime` can run. The `.pth` is only needed
+to regenerate the `.onnx`; it is ~112 MB (over GitHub's 100 MB limit), so it lives
+in the private Hugging Face repo `Hieule1/face-emotion-retrain` (`v7/face_emotion_v7.pth`)
+rather than here. To regenerate:
+
+```bash
+pip install torch torchvision onnx onnxruntime
+pip install facenet-pytorch --no-deps
+python tools/convert_to_onnx.py path/to/face_emotion_v7.pth
+```
 
 ---
 
